@@ -1,8 +1,9 @@
-import { ArrowLeft, ArrowUpRight, Check, MapPin, Play, Ruler, Layers3 } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, MapPin } from "lucide-react";
 import { Link } from "wouter";
 
-const LOGO_URL = "/manus-storage/lb-genios-logo_fdfc2f4c.jpg";
+const LOGO_URL = "/manus-storage/lb-genios-logo-yellow.png";
 const VIDEO_URL = "/manus-storage/igreja-palanca_98c74325.mp4";
+const PHOTO_URL = "/manus-storage/igreja-palanca-thumb.webp";
 
 const dimensions = [
   ["Terreno", "8.000 – 15.000 m²"],
@@ -22,27 +23,12 @@ function BrandMark() {
   );
 }
 
-function ProjectPlaceholder({ title, detail, icon }: { title: string; detail: string; icon: "gallery" | "video" | "technical" | "result" }) {
-  return (
-    <div className={`project-placeholder project-placeholder--${icon}`}>
-      {icon === "video" && <video className="project-placeholder__video" src={VIDEO_URL} autoPlay muted loop playsInline preload="auto" aria-label="Vídeo da obra da igreja em Palanca" />}
-      <div className="project-placeholder__mark">
-        {icon === "video" ? <Play size={17} /> : icon === "technical" ? <Layers3 size={17} /> : icon === "result" ? <Check size={17} /> : <Ruler size={17} />}
-      </div>
-      <div>
-        <span>{title}</span>
-        <p>{detail}</p>
-      </div>
-    </div>
-  );
-}
-
 export default function ChurchProject() {
   return (
     <div className="project-page">
       <header className="project-header">
         <div className="container project-header__inner">
-          <Link href="/" className="project-back"><ArrowLeft size={15} /> LB Gênios</Link>
+          <Link href="/" className="project-back"><ArrowLeft size={15} /><img src={LOGO_URL} alt="" /> LB Gênios</Link>
           <div className="project-header__label">Projectos e obras</div>
           <a href="https://wa.me/244933165367" target="_blank" rel="noreferrer" className="project-header__contact">Falar no WhatsApp <ArrowUpRight size={15} /></a>
         </div>
@@ -50,7 +36,6 @@ export default function ChurchProject() {
 
       <main>
         <section className="project-hero">
-          <div className="project-hero__texture" aria-hidden="true" />
           <div className="container project-hero__inner">
             <div className="project-hero__copy">
               <span className="eyebrow eyebrow--yellow">Obra pública · Construção civil</span>
@@ -62,10 +47,10 @@ export default function ChurchProject() {
               </div>
             </div>
             <div className="project-hero__frame">
-              <video className="project-hero__video" src={VIDEO_URL} autoPlay muted loop playsInline controls preload="auto" aria-label="Vídeo da obra da igreja em Palanca" />
+              <img className="project-hero__image" src={PHOTO_URL} alt="Fachada em execução da Igreja Palanca" fetchPriority="high" />
               <span className="project-hero__frame-index">LB GÊNIOS / PROJECTO 01</span>
               <div className="project-hero__frame-center">
-                <span>Vídeo da obra</span>
+                <span>Imagem da obra</span>
                 <small>Igreja · Palanca · Luanda</small>
               </div>
               <span className="project-hero__frame-caption">Em execução</span>
@@ -112,7 +97,7 @@ export default function ChurchProject() {
             </div>
             <div className="project-media-layout project-media-layout--single">
               <div className="project-video-card">
-                <video src={VIDEO_URL} controls playsInline preload="metadata" aria-label="Vídeo da execução da igreja em Palanca" />
+                <video src={VIDEO_URL} poster={PHOTO_URL} controls playsInline preload="none" aria-label="Vídeo da execução da igreja em Palanca" />
                 <div className="project-video-card__caption">
                   <span>Vídeo da obra</span>
                   <p>Registo visual da execução da Igreja em Palanca.</p>

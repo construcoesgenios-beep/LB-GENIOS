@@ -1,8 +1,9 @@
-import { ArrowLeft, ArrowUpRight, Check, MapPin, Play, Ruler } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Check, MapPin, Ruler } from "lucide-react";
 import { Link } from "wouter";
 
-const LOGO_URL = "/manus-storage/lb-genios-logo_fdfc2f4c.jpg";
+const LOGO_URL = "/manus-storage/lb-genios-logo-yellow.png";
 const VIDEO_URL = "/manus-storage/moradia-t4-camama_61c50977.mp4";
+const PHOTO_URL = "/manus-storage/moradia-t4-camama-thumb.webp";
 
 function BrandMark() {
   return <div className="brand-mark"><img src={LOGO_URL} alt="LB Gênios" /><span>LB Gênios</span></div>;
@@ -22,7 +23,7 @@ export default function VillaT4Project() {
     <div className="project-page villa-project">
       <header className="project-header">
         <div className="container project-header__inner">
-          <Link href="/" className="project-back"><ArrowLeft size={15} /> LB Gênios</Link>
+          <Link href="/" className="project-back"><ArrowLeft size={15} /><img src={LOGO_URL} alt="" /> LB Gênios</Link>
           <div className="project-header__label">Projectos e obras</div>
           <a href="https://wa.me/244933165367" target="_blank" rel="noreferrer" className="project-header__contact">Falar no WhatsApp <ArrowUpRight size={15} /></a>
         </div>
@@ -30,7 +31,6 @@ export default function VillaT4Project() {
 
       <main>
         <section className="project-hero villa-hero">
-          <div className="project-hero__texture" aria-hidden="true" />
           <div className="container project-hero__inner">
             <div className="project-hero__copy">
               <span className="eyebrow eyebrow--yellow">Moradia · Construção residencial</span>
@@ -44,9 +44,9 @@ export default function VillaT4Project() {
               </div>
             </div>
             <div className="project-hero__frame">
-              <video className="project-hero__video" src={VIDEO_URL} autoPlay muted loop playsInline controls preload="auto" aria-label="Vídeo da moradia T4 em Camama" />
+              <img className="project-hero__image" src={PHOTO_URL} alt="Interior da moradia T4 em fase de acabamento em Camama" fetchPriority="high" />
               <span className="project-hero__frame-index">LB GÊNIOS / PROJECTO 02</span>
-              <div className="project-hero__frame-center"><span>Vídeo da obra</span><small>Moradia T4 · Camama · Luanda</small></div>
+              <div className="project-hero__frame-center"><span>Imagem da obra</span><small>Moradia T4 · Camama · Luanda</small></div>
               <span className="project-hero__frame-caption">Fase de acabamento</span>
             </div>
           </div>
@@ -62,7 +62,7 @@ export default function VillaT4Project() {
         <section className="project-media-section section-padding">
           <div className="container">
             <div className="project-section-heading"><div><span className="project-kicker">02 / Conteúdo visual</span><h2>Vídeo da obra</h2></div><p>Registo visual fornecido pela LB Gênios para apresentar a fase actual da moradia.</p></div>
-            <div className="project-video-card project-video-card--large"><video src={VIDEO_URL} controls playsInline preload="metadata" aria-label="Vídeo da moradia T4 em Camama" /><div className="project-video-card__caption"><span>Moradia T4 · Camama</span><p>Fase de acabamento · 2.º mês · 250–320 m² · Piscina</p></div></div>
+            <div className="project-video-card project-video-card--large"><video src={VIDEO_URL} poster={PHOTO_URL} controls playsInline preload="none" aria-label="Vídeo da moradia T4 em Camama" /><div className="project-video-card__caption"><span>Moradia T4 · Camama</span><p>Fase de acabamento · 2.º mês · 250–320 m² · Piscina</p></div></div>
           </div>
         </section>
 

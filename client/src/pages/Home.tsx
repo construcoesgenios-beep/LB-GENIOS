@@ -2,11 +2,11 @@ import { useMemo, useRef, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, Check, ChevronRight, Menu, MessageCircle, X } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 
-const LOGO_URL = "/manus-storage/lb-genios-logo_fdfc2f4c.jpg";
+const LOGO_URL = "/manus-storage/lb-genios-logo-yellow.png";
+const CHURCH_IMAGE_URL = "/manus-storage/igreja-palanca-thumb.webp";
+const VILLA_IMAGE_URL = "/manus-storage/moradia-t4-camama-thumb.webp";
 const WHATSAPP_NUMBER = "244933165367";
 const WHATSAPP_LABEL = "WhatsApp · +244 933 165 367";
-const VIDEO_URL = "/manus-storage/igreja-palanca_98c74325.mp4";
-const VILLA_VIDEO_URL = "/manus-storage/moradia-t4-camama_61c50977.mp4";
 const PORTFOLIO_URL = "/manus-storage/portfolio-lb-genios-construcao_3ec94ee5.pdf";
 const PORTFOLIO_PAGES = [
   "/manus-storage/page-1_93269d44.png",
@@ -136,17 +136,17 @@ function SectionLabel({ index, children }: { index: string; children: string }) 
   );
 }
 
-function ProjectVideoCard({ index, title, location, status, href, video }: { index: string; title: string; location: string; status: string; href: string; video: string }) {
+function ProjectPhotoCard({ index, title, location, status, href, image }: { index: string; title: string; location: string; status: string; href: string; image: string }) {
   return (
-    <div className="project-video-card project-video-card--home">
-      <video src={video} autoPlay muted loop playsInline controls preload="metadata" aria-label={`Vídeo da obra ${title}`} />
-      <div className="project-video-card__shade" />
-      <a className="project-video-card__home-meta" href={href}>
-        <span>{index} · {status}</span>
+    <a className="project-photo-card" href={href} aria-label={`Ver projecto ${title}`}>
+      <img src={image} alt={`Registo real da obra ${title}, em ${location}`} loading="lazy" decoding="async" />
+      <span className="project-photo-card__shade" aria-hidden="true" />
+      <span className="project-photo-card__meta">
+        <small>{index} · {status}</small>
         <strong>{title}</strong>
-        <small>{location} <ArrowUpRight size={14} /></small>
-      </a>
-    </div>
+        <span>{location} <ArrowUpRight size={14} /></span>
+      </span>
+    </a>
   );
 }
 
@@ -419,7 +419,6 @@ export default function Home() {
 
   return (
     <div className="site-shell">
-      <video className="site-background-video" src={VIDEO_URL} autoPlay muted loop playsInline preload="auto" aria-hidden="true" />
       <header className="site-header">
         <div className="topline">
           <div className="container topline__inner">
@@ -458,22 +457,27 @@ export default function Home() {
               <h1>Construção com<br /><em>critério.</em></h1>
               <p className="hero-lead">A LB Gênios acompanha projectos de construção e reabilitação com organização, clareza e atenção ao detalhe.</p>
               <div className="hero-actions">
-                <button type="button" className="button button--blue" onClick={() => scrollToId("assistente")}>
+                <button type="button" className="button button--yellow" onClick={() => scrollToId("assistente")}>
                   Pedir orçamento <ArrowDownRight size={17} />
                 </button>
                 <a className="text-link" href={whatsappLink()} target="_blank" rel="noreferrer">
                   Falar directamente no WhatsApp <ArrowUpRight size={16} />
                 </a>
               </div>
+              <div className="hero-proof" aria-label="Informação verificável da LB Gênios">
+                <div><strong>02</strong><span>obras em destaque</span></div>
+                <div><strong>Luanda</strong><span>Angola</span></div>
+                <div><strong>PDF</strong><span>portfólio disponível</span></div>
+              </div>
               <div className="hero-note">
                 <span className="hero-note__line" />
-                <span>Um primeiro contacto organizado antes da conversa técnica.</span>
+                <span>Orçamento definido após enquadramento do projecto.</span>
               </div>
             </div>
             <div className="hero-visual">
               <div className="hero-visual__frame">
-                <img src={LOGO_URL} alt="Logótipo LB Gênios" />
-                <div className="hero-signature">Viva a qualidade agora.</div>
+                <img src={CHURCH_IMAGE_URL} alt="Fachada da obra da Igreja Palanca, em Luanda" fetchPriority="high" />
+                <div className="hero-signature">Obra real · Palanca</div>
                 <span className="hero-visual__caption">LB Gênios / 01</span>
               </div>
               <div className="hero-visual__side-note">Construir bem começa antes da obra.</div>
@@ -525,8 +529,8 @@ export default function Home() {
               <p>Obras acompanhadas pela LB Gênios em Luanda.</p>
             </div>
             <div className="works-grid works-grid--real">
-              <ProjectVideoCard index="01" title="Igreja Palanca" location="Palanca · Luanda" status="Em execução" href="/obras/igreja" video={VIDEO_URL} />
-              <ProjectVideoCard index="02" title="Casa T4 Camama" location="Camama · Luanda" status="Acabamentos" href="/obras/moradia-t4-camama" video={VILLA_VIDEO_URL} />
+              <ProjectPhotoCard index="01" title="Igreja Palanca" location="Palanca · Luanda" status="Em execução" href="/obras/igreja" image={CHURCH_IMAGE_URL} />
+              <ProjectPhotoCard index="02" title="Casa T4 Camama" location="Camama · Luanda" status="Acabamentos" href="/obras/moradia-t4-camama" image={VILLA_IMAGE_URL} />
             </div>
           </div>
         </section>
@@ -556,14 +560,14 @@ export default function Home() {
 
         <section className="testimonials-section section-padding" id="experiencias">
           <div className="container">
-            <SectionLabel index="05" children="Experiências" />
+            <SectionLabel index="05" children="Referências" />
             <div className="section-heading section-heading--split">
-              <h2>Uma relação clara com cada cliente.</h2>
-              <p>Experiências de clientes sobre o acompanhamento e a comunicação ao longo da obra.</p>
+              <h2>Obras reais. Informação directa.</h2>
+              <p>Consulte projectos com localização, fase de execução e registo visual.</p>
             </div>
             <div className="testimonials-grid">
-              <blockquote className="testimonial-card"><p>“A comunicação foi clara e conseguimos acompanhar cada etapa com mais tranquilidade.”</p><cite>Cliente residencial · Luanda</cite></blockquote>
-              <blockquote className="testimonial-card"><p>“A equipa manteve uma postura profissional e ajudou a organizar as decisões importantes da obra.”</p><cite>Cliente de construção · Luanda</cite></blockquote>
+              <a className="testimonial-card reference-card" href="/obras/igreja"><span className="reference-card__label">01 · Construção pública</span><strong>Igreja Palanca</strong><span>Palanca · Luanda <ArrowUpRight size={15} /></span></a>
+              <a className="testimonial-card reference-card" href="/obras/moradia-t4-camama"><span className="reference-card__label">02 · Construção residencial</span><strong>Casa T4 Camama</strong><span>Camama · Luanda <ArrowUpRight size={15} /></span></a>
             </div>
           </div>
         </section>
@@ -595,7 +599,7 @@ export default function Home() {
             </div>
             <div className="portfolio-viewer">
               <div className="portfolio-pages" aria-label="Páginas do portfólio institucional da LB Gênios">
-                {PORTFOLIO_PAGES.map((page, index) => <img key={page} src={page} alt={`Página ${index + 1} do portfólio institucional LB Gênios`} loading={index === 0 ? "eager" : "lazy"} />)}
+                {PORTFOLIO_PAGES.map((page, index) => <img key={page} src={page} alt={`Página ${index + 1} do portfólio institucional LB Gênios`} loading="lazy" decoding="async" />)}
               </div>
             </div>
           </div>

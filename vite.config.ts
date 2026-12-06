@@ -150,7 +150,8 @@ function vitePluginManusDebugCollector(): Plugin {
   };
 }
 
-const plugins = [react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime(), vitePluginManusDebugCollector()];
+const manusRuntime = { ...vitePluginManusRuntime(), apply: "serve" as const };
+const plugins = [react(), tailwindcss(), jsxLocPlugin(), manusRuntime, vitePluginManusDebugCollector()];
 
 export default defineConfig({
   plugins,
