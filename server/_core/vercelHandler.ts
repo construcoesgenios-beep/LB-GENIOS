@@ -1,4 +1,4 @@
-import { app } from "../server/_core/app";
+import { app } from "./app";
 
 export default function handler(req: any, res: any) {
   const route = req.query?.path;
