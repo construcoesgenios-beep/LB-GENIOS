@@ -1,0 +1,79 @@
+import { z } from "zod";
+import { COOKIE_NAME } from "@shared/const";
+import { getSessionCookieOptions } from "./_core/cookies";
+import { invokeLLM } from "./_core/llm";
+import { systemRouter } from "./_core/systemRouter";
+import { publicProcedure, router } from "./_core/trpc";
+import { createLeadSubmission } from "./db";
+
+const chatMessageSchema = z.object({
+  role: z.enum(["assistant", "user"]),
+  content: z.string().max(3000),
+});
+
+const leadSchema = z.object({
+  requestType: z.enum(["quote", "visit"]),
+  projectType: z.string().max(500).optional(),
+  category: z.string().max(500).optional(),
+  location: z.string().max(500).optional(),
+  size: z.string().max(500).optional(),
+  plans: z.string().max(500).optional(),
+  start: z.string().max(500).optional(),
+  budget: z.string().max(500).optional(),
+  name: z.string().min(1).max(250),
+  contact: z.string().min(1).max(250),
+  reason: z.string().max(1000).optional(),
+  preferredDate: z.string().max(500).optional(),
+  summary: z.string().max(6000).optional(),
+});
+
+export const appRouter = router({
+  system: systemRouter,
+  auth: router({
+    me: publicProcedure.query((opts) => opts.ctx.user),
+    logout: publicProcedure.mutation(({ ctx }) => {
+      const cookieOptions = getSessionCookieOptions(ctx.req);
+      ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
+      return { success: true } as const;
+    }),
+  }),
+  assistant: router({
+    reply: publicProcedure
+      .input(
+        z.object({
+          mode: z.enum(["quote", "visit"]),
+          conversation: z.array(chatMessageSchema).max(20),
+          nextPrompt: z.string().max(500),
+        }),
+      )
+      .mutation(async ({ input }) => {
+        try {
+          const response = await invokeLLM({
+            model: "gpt-5-mini",
+            messages: [
+              {
+                role: "system",
+                content:
+                  "És o assistente comercial da LB Gênios, empresa portuguesa de engenharia e construção civil. Responde em português de Portugal, com naturalidade, brevidade e profissionalismo. Estás a ajudar a recolher informação inicial para um pedido de orçamento ou visita técnica. Não inventes preços, prazos, disponibilidade ou condições. Não repitas todas as perguntas; reconhece apenas a última resposta com uma frase curta e apresenta exactamente a próxima pergunta fornecida. Não uses emojis.",
+              },
+              ...input.conversation,
+              { role: "user", content: `A próxima pergunta obrigatória é: ${input.nextPrompt}` },
+            ],
+          });
+          const content = response.choices?.[0]?.message?.content;
+          if (typeof content === "string" && content.trim()) return { message: content.trim() };
+        } catch (error) {
+          console.warn("[Assistant] LLM unavailable, using deterministic flow", error);
+        }
+        return { message: "Obrigado pela informação." };
+      }),
+  }),
+  leads: router({
+    create: publicProcedure.input(leadSchema).mutation(async ({ input }) => {
+      const result = await createLeadSubmission(input);
+      return { success: true, saved: result.saved };
+    }),
+  }),
+});
+
+export type AppRouter = typeof appRouter;
