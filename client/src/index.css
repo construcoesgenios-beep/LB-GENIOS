@@ -94,14 +94,32 @@ img, video { max-width: 100%; }
 .hero-visual__side-note { position: absolute; right: -2px; bottom: 14px; color: rgba(255,255,255,.78); font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; writing-mode: vertical-rl; }
 
 /* Company statement, service and project Bento blocks */
-.brand-statement { background: var(--yellow); color: var(--black); }
-.brand-statement .section-label, .brand-statement .eyebrow { color: var(--black); }
-.brand-statement.section-padding { padding-top: 0; }
-.brand-statement__grid { min-height: 190px; display: grid; grid-template-columns: 1.25fr .75fr; gap: 54px; align-items: center; padding-top: 30px; padding-bottom: 30px; }
-.brand-statement__quote { max-width: 660px; margin: 0; font-size: clamp(24px, 3vw, 34px); line-height: 1.12; letter-spacing: -.035em; font-weight: 800; }
-.brand-statement__detail { max-width: 340px; padding-left: 20px; border-left: 1px solid rgba(0,0,0,.36); }
-.brand-statement__detail .eyebrow { color: var(--black); }
-.brand-statement__detail p { margin: 9px 0 0; font-size: 12px; line-height: 1.55; }
+.brand-statement { overflow: hidden; background: var(--black); color: var(--white); }
+.brand-statement .section-label, .brand-statement .eyebrow { color: var(--yellow); }
+.brand-statement__grid { min-height: 350px; display: grid; grid-template-columns: .9fr 1.1fr; gap: 30px; align-items: center; }
+.brand-statement__copy { max-width: 510px; }
+.brand-statement__quote { max-width: 520px; margin: 0; color: var(--white); font-size: clamp(24px, 3vw, 34px); line-height: 1.12; letter-spacing: -.035em; font-weight: 800; }
+.brand-statement__detail { max-width: 400px; margin-top: 22px; padding-left: 16px; border-left: 2px solid var(--yellow); }
+.brand-statement__detail .eyebrow { color: var(--yellow); }
+.brand-statement__detail p { margin: 9px 0 0; color: rgba(255,255,255,.8); font-size: 12px; line-height: 1.65; }
+.construction-illustration { width: 100%; min-width: 0; overflow: hidden; }
+.construction-illustration svg { display: block; width: 100%; height: auto; }
+.illustration-ground { fill: none; stroke: rgba(255,255,255,.38); stroke-width: 2; }
+.illustration-worker--left { transform-origin: 117px 333px; animation: worker-shift 5.2s ease-in-out infinite; }
+.illustration-worker--right { transform-origin: 454px 333px; animation: worker-shift 5.8s ease-in-out -1.7s infinite; }
+.clipboard { transform-origin: 194px 231px; animation: clipboard-measure 3.8s ease-in-out infinite; }
+.measuring-tool { transform-origin: 399px 274px; animation: measuring-check 4.4s ease-in-out infinite; }
+.illustration-floating-plan { transform-origin: 327px 117px; animation: plan-float 4.8s ease-in-out infinite; }
+.illustration-drawings { stroke-dasharray: 380; stroke-dashoffset: 0; animation: plan-draw 10s ease-in-out infinite; }
+.brick-highlight { animation: brick-lay 3.6s ease-in-out infinite; }
+.illustration-measure-line { animation: measure-pulse 2.8s ease-in-out infinite; }
+@keyframes worker-shift { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes clipboard-measure { 0%, 100% { transform: rotate(0); } 45% { transform: rotate(-5deg); } 65% { transform: rotate(2deg); } }
+@keyframes measuring-check { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+@keyframes plan-float { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-8px) rotate(1deg); } }
+@keyframes plan-draw { 0%, 12% { stroke-dashoffset: 380; opacity: .6; } 40%, 82% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: -380; opacity: .6; } }
+@keyframes brick-lay { 0%, 30%, 100% { opacity: .35; } 55% { opacity: 1; } }
+@keyframes measure-pulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
 .section-label { display: block; margin-bottom: 22px; }
 .section-heading { display: flex; align-items: end; gap: 25px; margin-bottom: 28px; }
 .section-heading h2, .process-grid h2, .assistant-intro h2 { margin: 0; color: var(--black); font-size: clamp(26px, 3.2vw, 36px); line-height: 1.06; letter-spacing: -.04em; font-weight: 800; }
@@ -504,6 +522,8 @@ img, video { max-width: 100%; }
 .news-feature-card .news-licence-note { margin: 0; }
 .news-discover-link { width: fit-content; max-width: 850px; display: inline-flex; align-items: center; margin-top: 19px; padding-bottom: 4px; border-bottom: 1px solid var(--yellow); color: var(--yellow); font-size: 12px; font-weight: 800; line-height: 1.6; }
 .news-discover-link:hover { color: var(--white); border-color: var(--white); }
+.footer-news-credit { max-width: 390px; margin: 8px 0 0; color: rgba(255,255,255,.55); font-size: 9px; line-height: 1.6; }
+.footer-news-credit a { color: var(--yellow); text-decoration: underline; text-underline-offset: 2px; }
 .news-empty-state { max-width: 820px; padding: 17px 0; color: rgba(255,255,255,.75); font-size: 12px; }
 .news-empty-state p { margin: 0; }
 .news-retry { margin-top: 12px; padding: 0 0 3px; border: 0; background: transparent; cursor: pointer; }
@@ -818,4 +838,25 @@ img, video { max-width: 100%; }
   .application-submit-row .button { width: 100%; }
   .application-contact-card { align-items: stretch; flex-direction: column; padding: 17px; }
   .application-contact-card .button { width: 100%; }
+}
+
+
+/* LB Gênios news credit is kept in the global footer; the news cards stay source-free. */
+.news-section .section-heading { margin-bottom: 18px; }
+@media (max-width: 640px) {
+  .brand-statement__grid { min-height: 0; grid-template-columns: 1fr; gap: 18px; padding-top: 18px; padding-bottom: 18px; }
+  .brand-statement__copy { max-width: 100%; }
+  .brand-statement__quote { font-size: clamp(24px, 7vw, 30px); }
+  .brand-statement__detail { max-width: 100%; margin-top: 17px; padding-left: 13px; }
+  .construction-illustration { max-width: 500px; margin: 0 auto; }
+  .news-section .section-heading { margin-bottom: 16px; }
+  .footer-news-credit { max-width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .illustration-worker--left, .illustration-worker--right, .clipboard, .measuring-tool,
+  .illustration-floating-plan, .illustration-drawings, .brick-highlight, .illustration-measure-line {
+    animation: none !important;
+  }
+  .illustration-drawings { stroke-dashoffset: 0; opacity: 1; }
+  .brick-highlight, .illustration-measure-line { opacity: .8; }
 }

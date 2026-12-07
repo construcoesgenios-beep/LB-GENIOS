@@ -36,28 +36,58 @@ function ProjectVideoCard({ video }: { video: (typeof PROJECT_VIDEOS)[number] })
   );
 }
 
-function NewsAttribution({ article }: { article: NewsFeedItem }) {
-  return (
-    <p className="news-licence-note">
-      Fonte: <a href={article.url} target="_blank" rel="noopener noreferrer">{article.source}</a> · texto sob <a href={article.licenseUrl} target="_blank" rel="noopener noreferrer">{article.licenseName}</a>; resumo encurtado para apresentação.
-    </p>
-  );
-}
-
 function FeaturedNewsCard({ article }: { article: NewsFeedItem }) {
   return (
     <article className="news-feature-card">
       <div className="news-feature-card__meta">
         <time dateTime={article.publishedAt}>{formatNewsDate(article.publishedAt)}</time>
-        <span>{article.source}</span>
       </div>
       <h3>{article.title}</h3>
       {article.summary && <p>{article.summary}</p>}
-      <NewsAttribution article={article} />
-      <a className="text-link" href={article.url} target="_blank" rel="noopener noreferrer">
-        Ler notícia na fonte original <ArrowUpRight size={15} />
-      </a>
     </article>
+  );
+}
+
+function ConstructionIllustration() {
+  return (
+    <div className="construction-illustration">
+      <svg viewBox="0 0 640 380" role="img" aria-labelledby="construction-art-title" xmlns="http://www.w3.org/2000/svg">
+        <title id="construction-art-title">Equipa de engenharia e construção a trabalhar com plantas e medições</title>
+        <path className="illustration-ground" d="M28 333H612" />
+        <g className="illustration-drawings" fill="none" stroke="#FFC000" strokeWidth="2">
+          <path d="M42 118 186 68l53 31-145 51zM94 150l145-51v73l-145 51z" />
+          <path d="m113 143 24-9v17l-24 9zm44-15 25-9v18l-25 9zm-44 40 24-9v18l-24 9zm44-15 25-9v18l-25 9z" />
+          <path d="M484 78h91v62h-91zM499 94h25v18h-25zm39 0h23v34h-23zM498 124h25v7h-25zM476 67h108m-97-8v8m18-8v8m18-8v8m18-8v8m18-8v8" />
+        </g>
+        <g className="illustration-brickwork" stroke="#FFC000" strokeWidth="2">
+          <path d="M238 263h164v70H238z" fill="#151515" />
+          <path d="M238 280h164M238 298h164M238 315h164M270 263v17m48-17v17m48-17v17m-104 18v17m48-17v17m48-17v17m-104 18v18m48-18v18m48-18v18" fill="none" />
+          <path className="brick-highlight" d="M318 263v17" fill="none" />
+        </g>
+        <g className="illustration-worker illustration-worker--left" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M86 304v-79q0-31 31-31t31 31v79" fill="#191919" />
+          <path d="M102 194q15-19 30 0v8h-30z" fill="#FFC000" stroke="#FFC000" />
+          <circle cx="117" cy="179" r="16" fill="#fff" stroke="#FFC000" />
+          <path d="M100 228h34l13 40h-61z" fill="#FFC000" stroke="#FFC000" />
+          <path d="m101 303 1 29m31-29 1 29M89 332h18m18 0h18M144 241l46-15m-1 0 8 13" />
+          <g className="clipboard"><path d="m174 213 37-11 11 37-37 11z" fill="#111" stroke="#FFC000" /><path d="m183 221 20-6m-17 15 22-6m-18 15 11-3" stroke="#fff" strokeWidth="2" /></g>
+        </g>
+        <g className="illustration-worker illustration-worker--right" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M423 304v-73q0-31 31-31t31 31v73" fill="#191919" />
+          <path d="M439 194q15-19 30 0v8h-30z" fill="#FFC000" stroke="#FFC000" />
+          <circle cx="454" cy="179" r="16" fill="#fff" stroke="#FFC000" />
+          <path d="M437 230h34l10 39h-55z" fill="#FFC000" stroke="#FFC000" />
+          <path d="m438 303 1 29m31-29 1 29m-40 0h18m18 0h18m-55-92-22 22m22-16-8 23" />
+          <g className="measuring-tool" fill="none" stroke="#FFC000"><path d="M399 252v44m-5-44h10m-10 44h10m-5-44v44" /><path d="M394 260h5m-5 8h5m-5 8h5m-5 8h5" stroke="#fff" strokeWidth="1.5" /></g>
+        </g>
+        <g className="illustration-floating-plan" fill="none" stroke="#fff" strokeWidth="2">
+          <path d="m273 116 71-21 37 22-71 21z" />
+          <path d="m291 117 24-7v10l-24 7zm35-10 17-5 19 11-18 5z" stroke="#FFC000" />
+          <path d="M334 137v20m-6-20h12m-6 20h12" />
+        </g>
+        <path className="illustration-measure-line" d="M224 249h191" fill="none" stroke="#FFC000" strokeWidth="1.5" strokeDasharray="5 5" />
+      </svg>
+    </div>
   );
 }
 
@@ -135,14 +165,15 @@ export default function HomePage() {
 
         <section className="brand-statement section-padding" aria-labelledby="about-summary-title">
           <div className="container brand-statement__grid">
-            <div>
-              <SectionLabel>Sobre Nós</SectionLabel>
+            <div className="brand-statement__copy">
+              <SectionLabel>SOBRE NÓS</SectionLabel>
               <p className="brand-statement__quote" id="about-summary-title">Construir com responsabilidade, clareza e atenção em cada etapa.</p>
+              <div className="brand-statement__detail">
+                <span className="eyebrow">A LB GÊNIOS</span>
+                <p>Uma equipa dedicada à engenharia, construção civil, reabilitação e acabamentos.</p>
+              </div>
             </div>
-            <div className="brand-statement__detail">
-              <span className="eyebrow">A LB Gênios</span>
-              <p>Uma equipa dedicada à engenharia, construção civil, reabilitação e acabamentos. História e dados institucionais adicionais: A preencher.</p>
-            </div>
+            <ConstructionIllustration />
           </div>
         </section>
 
@@ -239,7 +270,6 @@ export default function HomePage() {
             <SectionLabel>Notícias actuais</SectionLabel>
             <div className="section-heading">
               <h2 id="news-title">Notícias &amp; Novidades</h2>
-              <p>Actualizações da Comissão Europeia e do Eurostat sobre construção, engenharia civil, imobiliário e infraestruturas.</p>
             </div>
             {featuredNews ? (
               <FeaturedNewsCard article={featuredNews} />

@@ -85,6 +85,7 @@ export function SiteFooter({ hideWhatsApp = false }: { hideWhatsApp?: boolean })
             <BrandMark small />
           </Link>
           <p className="footer-signature">Viva a qualidade agora.</p>
+          <p className="footer-news-credit">Conteúdos noticiosos adaptados da <a href="https://commission.europa.eu/news/feed_en" target="_blank" rel="noopener noreferrer">Comissão Europeia</a> e do <a href="https://ec.europa.eu/eurostat/help/copyright-notice" target="_blank" rel="noopener noreferrer">Eurostat</a>, sob <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Tradução e resumo: LB Gênios; tradução não oficial e da responsabilidade do tradutor. O texto original prevalece; sem endosso institucional.</p>
         </div>
         <div className="footer-column">
           <span className="footer-label">Contactar</span>

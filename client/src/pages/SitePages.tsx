@@ -156,8 +156,6 @@ function NewsCard({ article }: { article: NewsFeedItem }) {
         <span className="news-card__date"><CalendarDays size={13} /><time dateTime={article.publishedAt}>{formatNewsDate(article.publishedAt)}</time></span>
         <h3>{article.title}</h3>
         {article.summary && <p>{article.summary}</p>}
-        <p className="news-card__attribution">Fonte: <a href={article.url} target="_blank" rel="noopener noreferrer">{article.source}</a> · <a href={article.licenseUrl} target="_blank" rel="noopener noreferrer">{article.licenseName}</a>; resumo encurtado para apresentação.</p>
-        <a className="text-link" href={article.url} target="_blank" rel="noopener noreferrer">Ler na fonte original <ArrowUpRight size={14} /></a>
       </div>
     </article>
   );
@@ -169,7 +167,7 @@ export function NewsPage() {
   return (
     <SiteLayout className="public-page">
       <main>
-        <PageHero eyebrow="Actualizações" title="Notícias & Novidades" description="Publicações recentes da Comissão Europeia e do Eurostat sobre engenharia civil, construção, imobiliário e infraestruturas." />
+        <PageHero eyebrow="Actualizações" title="Notícias & Novidades" description="Notícias atuais sobre engenharia civil, construção, imobiliário e infraestruturas." />
         <PageSection eyebrow="Publicações actuais" title="Últimas notícias">
           {articles.length > 0 ? (
             <div className="news-grid news-grid--page">{articles.map((article) => <NewsCard key={article.id} article={article} />)}</div>
@@ -181,7 +179,6 @@ export function NewsPage() {
               {newsQuery.isError && <button type="button" className="text-link news-retry" onClick={() => void newsQuery.refetch()}>Tentar novamente</button>}
             </div>
           )}
-          <p className="news-page-licence">Títulos e excertos provenientes da Comissão Europeia e do Eurostat, sob <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Os excertos são encurtados para apresentação; cada ligação abre a publicação oficial.</p>
         </PageSection>
       </main>
     </SiteLayout>

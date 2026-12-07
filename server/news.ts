@@ -1,4 +1,5 @@
 import { COMMISSION_CC_BY_URL, type NewsFeedItem, type NewsFeedSnapshot } from "../shared/news";
+import { invokeLLM } from "./_core/llm";
 
 type FeedSource = {
   name: string;
@@ -23,8 +24,7 @@ EUROSTAT_INDUSTRY_FEED.search = new URLSearchParams({
   _estatsearchportlet_WAR_estatsearchportlet_collection: "CAT_PREREL",
 }).toString();
 
-// Only official Commission/Eurostat content with a verified commercial-reuse policy is displayed.
-// Google News, BBC, CNN, Euronews, ENR and Construction Dive are intentionally excluded pending licences.
+// Reuse only verified official EU content; other publishers remain excluded pending permission.
 const FEEDS: FeedSource[] = [
   { name: "Comissão Europeia", url: "https://commission.europa.eu/news/feed_en" },
   { name: "Eurostat", url: EUROSTAT_INDUSTRY_FEED.toString() },
@@ -35,7 +35,8 @@ const MAX_AGE_MS = 45 * 24 * 60 * 60 * 1000;
 const MAX_FEED_CHARS = 1_500_000;
 const MAX_SUMMARY_CHARS = 360;
 const FETCH_TIMEOUT_MS = 7_000;
-const MAX_ITEMS = 40;
+const MAX_ITEMS = 20;
+const TRANSLATION_MODEL = "gpt-6-luna";
 
 const TOPIC_PATTERN = /\b(civil engineering|construction|construction industry|construction market|construction output|construction price|building permit|building permits|building construction|building industry|buildings?|real estate|property market|housing|house prices?|infrastructure|infrastructures|transport infrastructure|energy infrastructure|urban development|roads?|railways?|bridges?|airports?|ports?|engenharia civil|construcao civil|construcao|imobiliario|imobiliaria|imoveis|mercado imobiliario|habitacao|mercado habitacional|infraestrutura|infraestruturas|edificios?|obras|estradas?|ferrovias?|pontes?|aeroportos?|portos?)\b/;
 const EXCLUDED_PATTERN = /\b(football|soccer|futebol|sport|sports|desporto|desportos|politics|political|politica|politico|politicos|election|elections|campaign|parliament|senate|congress|politician|gossip|celebrity|celebrities|fofoca|reality show|showbiz|entertainment|telenovela|scandal|fashion|movie star)\b/;
@@ -45,6 +46,60 @@ const STOP_WORDS = new Set([
 
 let cachedSnapshot: { snapshot: NewsFeedSnapshot; expiresAt: number } | null = null;
 let pendingFetch: Promise<NewsFeedSnapshot> | null = null;
+
+async function translateNewsItems(items: NewsFeedItem[]): Promise<NewsFeedItem[]> {
+  if (items.length === 0) return [];
+  const response = await invokeLLM({
+    model: TRANSLATION_MODEL,
+    maxTokens: 4096,
+    reasoning: { effort: "low" },
+    messages: [
+      { role: "system", content: "Traduz notícias para português europeu, natural e claro para leitores de Portugal e Angola. Traduz integralmente títulos e resumos, preservando nomes próprios, números, datas e o sentido original. Não acrescentes factos nem atribuas opiniões. Mantém os resumos concisos. Não incluas nomes de fontes/editoras nem referências à licença. Devolve apenas o JSON pedido." },
+      { role: "user", content: JSON.stringify(items.map(({ id, title, summary }) => ({ id, title, summary }))) },
+    ],
+    response_format: {
+      type: "json_schema",
+      json_schema: {
+        name: "translated_news",
+        strict: true,
+        schema: {
+          type: "object",
+          properties: {
+            items: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: { id: { type: "string" }, title: { type: "string" }, summary: { type: "string" } },
+                required: ["id", "title", "summary"],
+                additionalProperties: false,
+              },
+            },
+          },
+          required: ["items"],
+          additionalProperties: false,
+        },
+      },
+    },
+  });
+  const content = response.choices[0]?.message.content;
+  const text = typeof content === "string"
+    ? content
+    : Array.isArray(content)
+      ? content.filter((part) => part.type === "text").map((part) => part.text).join("\n")
+      : "";
+  const parsed = JSON.parse(text) as { items?: Array<{ id: string; title: string; summary: string }> };
+  const translations = new Map((parsed.items ?? []).map((item) => [item.id, item]));
+  return items.flatMap((item) => {
+    const translated = translations.get(item.id);
+    if (!translated?.title.trim() || /\b(?:eurostat|european commission|comissão europeia)\b/i.test(translated.title)) return [];
+    const summary = translated.summary
+      .split(/(?<=[.!?])\s+/)
+      .filter((sentence) => !/\b(?:eurostat|european commission|comissão europeia)\b/i.test(sentence))
+      .join(" ")
+      .trim();
+    return [{ ...item, title: translated.title.trim(), summary }];
+  });
+}
 
 function decodeXml(value: string): string {
   const namedEntities: Record<string, string> = {
@@ -209,8 +264,9 @@ async function fetchSource(source: FeedSource): Promise<NewsFeedItem[]> {
 
 async function loadNewsSnapshot(): Promise<NewsFeedSnapshot> {
   const sourceResults = await Promise.all(FEEDS.map(fetchSource));
+  const items = deduplicate(sourceResults.flat());
   return {
-    items: deduplicate(sourceResults.flat()),
+    items: await translateNewsItems(items),
     updatedAt: new Date().toISOString(),
   };
 }
