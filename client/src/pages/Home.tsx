@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, Check, ChevronRight, Menu, MessageCircle, X } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Check, ChevronRight, MessageCircle, X } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 
 const LOGO_URL = "/manus-storage/lb-genios-logo-yellow.png";
@@ -434,7 +434,10 @@ export default function Home() {
             <BrandMark />
           </a>
           <button type="button" className="mobile-menu-button" onClick={() => setMobileMenu((open) => !open)} aria-label={mobileMenu ? "Fechar menu" : "Abrir menu"} aria-expanded={mobileMenu} aria-controls="main-navigation">
-            {mobileMenu ? <X size={20} /> : <Menu size={20} />}
+            <span className={`mobile-menu-lines ${mobileMenu ? "mobile-menu-lines--open" : ""}`} aria-hidden="true">
+              <span className="mobile-menu-line" />
+              <span className="mobile-menu-line" />
+            </span>
           </button>
           <nav id="main-navigation" className={`site-nav ${mobileMenu ? "site-nav--open" : ""}`}>
             <a href="#empresa" onClick={() => setMobileMenu(false)}>A empresa</a>
@@ -451,6 +454,11 @@ export default function Home() {
 
       <main id="top">
         <section className="hero-section">
+          <div className="hero-backdrop" aria-hidden="true">
+            <span className="hero-backdrop__image hero-backdrop__image--palanca" />
+            <span className="hero-backdrop__image hero-backdrop__image--camama" />
+            <span className="hero-backdrop__image hero-backdrop__image--worker" />
+          </div>
           <div className="container hero-grid">
             <div className="hero-copy">
               <span className="eyebrow">Engenharia · Construção · Reabilitação</span>
