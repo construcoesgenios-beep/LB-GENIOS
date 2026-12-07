@@ -144,8 +144,8 @@ export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | 
   };
 
   return (
-    <SiteLayout className="applications-page" hideFooter={view === "cover"}>
-      <main>
+    <SiteLayout className={view === "cover" ? "applications-page applications-page--cover" : "applications-page"} hideFooter={view === "cover"}>
+      <main className={view === "cover" ? "application-cover-only" : undefined}>
         {view === "cover" ? (
           <section className="application-hero" aria-labelledby="candidaturas-title">
             <div className="container application-hero__inner">

@@ -771,6 +771,8 @@ img, video { max-width: 100%; }
 
 .applications-page { --applications-orange: #E87924; --applications-charcoal: #24272B; background: #ffffff; color: var(--applications-charcoal); }
 .applications-page main { background: #ffffff; }
+.applications-page--cover { min-height: 100vh; min-height: 100dvh; background: var(--applications-charcoal); }
+.applications-page--cover main { background: var(--applications-charcoal); }
 .application-hero { background: var(--applications-charcoal); color: #ffffff; }
 .application-hero__inner { min-height: 264px; display: flex; align-items: center; justify-content: space-between; gap: 28px; padding-top: 48px; padding-bottom: 48px; }
 .application-kicker { color: var(--applications-orange); font-size: 10px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
