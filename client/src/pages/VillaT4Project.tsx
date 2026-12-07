@@ -1,34 +1,12 @@
-import { ArrowLeft, ArrowUpRight, Check, MapPin, Ruler } from "lucide-react";
-import { Link } from "wouter";
+import { ArrowUpRight, Check, MapPin, Ruler } from "lucide-react";
+import { SiteLayout } from "@/components/SiteChrome";
 
-const LOGO_URL = "/manus-storage/lb-genios-logo-yellow.png";
 const VIDEO_URL = "/manus-storage/moradia-t4-camama_61c50977.mp4";
 const PHOTO_URL = "/manus-storage/moradia-t4-camama-thumb.webp";
 
-function BrandMark() {
-  return <div className="brand-mark"><img src={LOGO_URL} alt="LB Gênios" /><span>LB Gênios</span></div>;
-}
-
-function EmptyProjectCard({ title, description, icon }: { title: string; description: string; icon: "gallery" | "technical" | "result" }) {
-  return (
-    <div className={`project-placeholder project-placeholder--${icon}`}>
-      <div className="project-placeholder__mark"><Ruler size={17} /></div>
-      <div><span>{title}</span><p>{description}</p></div>
-    </div>
-  );
-}
-
 export default function VillaT4Project() {
   return (
-    <div className="project-page villa-project">
-      <header className="project-header">
-        <div className="container project-header__inner">
-          <Link href="/" className="project-back"><ArrowLeft size={15} /><img src={LOGO_URL} alt="" /> LB Gênios</Link>
-          <div className="project-header__label">Projectos e obras</div>
-          <a href="https://wa.me/244933165367" target="_blank" rel="noreferrer" className="project-header__contact">Falar no WhatsApp <ArrowUpRight size={15} /></a>
-        </div>
-      </header>
-
+    <SiteLayout className="project-page villa-project">
       <main>
         <section className="project-hero villa-hero">
           <div className="container project-hero__inner">
@@ -66,10 +44,8 @@ export default function VillaT4Project() {
           </div>
         </section>
 
-        <section className="project-cta-section"><div className="container project-cta"><div><span className="project-kicker">LB Gênios · Projectos e obras</span><h2>Acabamentos que preparam a casa para a próxima fase.</h2></div><a href="https://wa.me/244933165367?text=Olá%2C%20gostaria%20de%20saber%20mais%20sobre%20a%20moradia%20T4%20em%20Camama." target="_blank" rel="noreferrer" className="button button--yellow">Falar com a equipa <ArrowUpRight size={16} /></a></div></section>
+        <section className="project-cta-section"><div className="container project-cta"><div><span className="project-kicker">LB Gênios · Projectos e obras</span><h2>Acabamentos que preparam a casa para a próxima fase.</h2></div><a href="https://wa.me/244933165367?text=Ol%C3%A1%2C%20gostaria%20de%20saber%20mais%20sobre%20a%20moradia%20T4%20em%20Camama." target="_blank" rel="noreferrer" className="button button--yellow">Falar com a equipa <ArrowUpRight size={16} /></a></div></section>
       </main>
-
-      <footer className="project-footer"><div className="container project-footer__inner"><BrandMark /><span>Murro Bento · Luanda · Angola</span><a href="mailto:geral@lbgenios.co.ao">geral@lbgenios.co.ao</a></div></footer>
-    </div>
+    </SiteLayout>
   );
 }

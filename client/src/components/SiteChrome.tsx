@@ -1,0 +1,116 @@
+import { Mail, MessageCircle } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Link, useLocation } from "wouter";
+import { COMPANY, whatsappLink } from "@/lib/siteData";
+
+const navigation = [
+  { label: "Início", href: "/" },
+  { label: "Sobre Nós", href: "/sobre-nos" },
+  { label: "Serviços", href: "/servicos" },
+  { label: "Obras", href: "/obras" },
+  { label: "Notícias", href: "/noticias" },
+  { label: "Orçamento", href: "/orcamento", cta: true },
+  { label: "Contactos", href: "/contactos" },
+] as const;
+
+function BrandMark({ small = false }: { small?: boolean }) {
+  return (
+    <span className={`brand-mark ${small ? "brand-mark--small" : ""}`}>
+      <img src={COMPANY.logoUrl} alt="" />
+      <span>{COMPANY.name}</span>
+    </span>
+  );
+}
+
+export function SiteHeader() {
+  const [location] = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  return (
+    <header className="site-header">
+      <div className="topline">
+        <div className="container topline__inner">
+          <span>{COMPANY.name} · Engenharia e construção civil</span>
+          <div className="topline__contacts">
+            <a href={`mailto:${COMPANY.email}`}><Mail size={14} />{COMPANY.email}</a>
+            <a href={whatsappLink()} target="_blank" rel="noreferrer"><MessageCircle size={14} />{COMPANY.whatsappLabel}</a>
+          </div>
+        </div>
+      </div>
+      <div className="container nav-wrap">
+        <Link className="brand-link" href="/" aria-label={`${COMPANY.name}, início`} onClick={() => setMenuOpen(false)}>
+          <BrandMark />
+        </Link>
+        <button
+          type="button"
+          className="mobile-menu-button"
+          onClick={() => setMenuOpen((open) => !open)}
+          aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
+          aria-expanded={menuOpen}
+          aria-controls="main-navigation"
+        >
+          <span className={`mobile-menu-lines ${menuOpen ? "mobile-menu-lines--open" : ""}`} aria-hidden="true">
+            <span className="mobile-menu-line" />
+            <span className="mobile-menu-line" />
+          </span>
+        </button>
+        <nav id="main-navigation" className={`site-nav ${menuOpen ? "site-nav--open" : ""}`} aria-label="Navegação principal">
+          {navigation.map((item) => {
+            const active = location === item.href || (item.href !== "/" && location.startsWith(`${item.href}/`));
+            const className = ["cta" in item && item.cta ? "nav-contact" : "", active ? "is-active" : ""].filter(Boolean).join(" ");
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={className}
+                aria-current={active ? "page" : undefined}
+                onClick={() => setMenuOpen(false)}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
+    </header>
+  );
+}
+
+export function SiteFooter() {
+  return (
+    <footer className="site-footer">
+      <div className="container footer-grid">
+        <div>
+          <Link className="brand-link" href="/" aria-label={`${COMPANY.name}, início`}>
+            <BrandMark small />
+          </Link>
+          <p className="footer-signature">Viva a qualidade agora.</p>
+        </div>
+        <div className="footer-column">
+          <span className="footer-label">Contactar</span>
+          <a href={whatsappLink()} target="_blank" rel="noreferrer"><MessageCircle size={15} />{COMPANY.whatsappLabel}</a>
+          <a href={`mailto:${COMPANY.email}`}><Mail size={15} />{COMPANY.email}</a>
+          <span className="footer-muted">{COMPANY.location}</span>
+        </div>
+        <div className="footer-column">
+          <span className="footer-label">Navegação</span>
+          {navigation.map((item) => <Link key={item.href} href={item.href}>{item.label}</Link>)}
+        </div>
+      </div>
+      <div className="container footer-bottom">
+        <span>{COMPANY.name} · Engenharia e construção civil</span>
+        <span>© {new Date().getFullYear()} {COMPANY.name}</span>
+      </div>
+    </footer>
+  );
+}
+
+export function SiteLayout({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={`site-shell ${className}`.trim()}>
+      <SiteHeader />
+      {children}
+      <SiteFooter />
+    </div>
+  );
+}

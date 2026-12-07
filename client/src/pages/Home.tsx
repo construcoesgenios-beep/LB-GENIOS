@@ -150,7 +150,7 @@ function ProjectPhotoCard({ index, title, location, status, href, image }: { ind
   );
 }
 
-function AssistantPanel() {
+export function AssistantPanel() {
   const [mode, setMode] = useState<Mode | null>(null);
   const [step, setStep] = useState(0);
   const [lead, setLead] = useState<LeadState>(emptyLead);
@@ -623,7 +623,7 @@ export default function Home() {
           <div className="footer-column">
             <span className="footer-label">Contactar</span>
             <a href={whatsappLink()} target="_blank" rel="noreferrer"><MessageCircle size={15} /> {WHATSAPP_LABEL}</a>
-            <a href="mailto:geral@lbgenios.co.ao">geral@lbgenios.co.ao</a>
+            <a href="mailto:contacto@lbgenios.online">contacto@lbgenios.online</a>
             <span className="footer-muted">Murro Bento · Luanda · Angola</span>
           </div>
           <div className="footer-column">

@@ -1,7 +1,6 @@
-import { ArrowLeft, ArrowUpRight, MapPin } from "lucide-react";
-import { Link } from "wouter";
+import { ArrowUpRight, MapPin } from "lucide-react";
+import { SiteLayout } from "@/components/SiteChrome";
 
-const LOGO_URL = "/manus-storage/lb-genios-logo-yellow.png";
 const VIDEO_URL = "/manus-storage/igreja-palanca_98c74325.mp4";
 const PHOTO_URL = "/manus-storage/igreja-palanca-thumb.webp";
 
@@ -14,26 +13,9 @@ const dimensions = [
   ["Altura interior", "10 – 18 m"],
 ];
 
-function BrandMark() {
-  return (
-    <div className="brand-mark">
-      <img src={LOGO_URL} alt="LB Gênios" />
-      <span>LB Gênios</span>
-    </div>
-  );
-}
-
 export default function ChurchProject() {
   return (
-    <div className="project-page">
-      <header className="project-header">
-        <div className="container project-header__inner">
-          <Link href="/" className="project-back"><ArrowLeft size={15} /><img src={LOGO_URL} alt="" /> LB Gênios</Link>
-          <div className="project-header__label">Projectos e obras</div>
-          <a href="https://wa.me/244933165367" target="_blank" rel="noreferrer" className="project-header__contact">Falar no WhatsApp <ArrowUpRight size={15} /></a>
-        </div>
-      </header>
-
+    <SiteLayout className="project-page">
       <main>
         <section className="project-hero">
           <div className="container project-hero__inner">
@@ -49,10 +31,7 @@ export default function ChurchProject() {
             <div className="project-hero__frame">
               <img className="project-hero__image" src={PHOTO_URL} alt="Fachada em execução da Igreja Palanca" fetchPriority="high" />
               <span className="project-hero__frame-index">LB GÊNIOS / PROJECTO 01</span>
-              <div className="project-hero__frame-center">
-                <span>Imagem da obra</span>
-                <small>Igreja · Palanca · Luanda</small>
-              </div>
+              <div className="project-hero__frame-center"><span>Imagem da obra</span><small>Igreja · Palanca · Luanda</small></div>
               <span className="project-hero__frame-caption">Em execução</span>
             </div>
           </div>
@@ -60,68 +39,27 @@ export default function ChurchProject() {
 
         <section className="project-intro section-padding">
           <div className="container project-intro__grid">
-            <div>
-              <span className="project-kicker">01 / Identificação</span>
-              <h2>Uma obra de escala pública, acompanhada do princípio ao fim.</h2>
-            </div>
-            <div className="project-intro__body">
-              <p>A LB Gênios é responsável pela execução integral da obra, actualmente em execução, com cerca de 80% do trabalho realizado.</p>
-              <div className="project-status"><span /> Em execução · 80%</div>
-            </div>
+            <div><span className="project-kicker">01 / Identificação</span><h2>Uma obra de escala pública, acompanhada do princípio ao fim.</h2></div>
+            <div className="project-intro__body"><p>A LB Gênios é responsável pela execução integral da obra, actualmente em execução, com cerca de 80% do trabalho realizado.</p><div className="project-status"><span /> Em execução · 80%</div></div>
           </div>
         </section>
 
         <section className="project-data-section">
           <div className="container project-data-grid">
-            <div className="project-data-heading">
-              <span className="project-kicker">02 / Escala</span>
-              <h2>Dimensão do projecto</h2>
-              <p>Valores de referência confirmados para o projecto da igreja.</p>
-            </div>
-            <div className="project-data-list">
-              {dimensions.map(([label, value]) => (
-                <div className="project-data-row" key={label}>
-                  <span>{label}</span>
-                  <strong>{value}</strong>
-                </div>
-              ))}
-            </div>
+            <div className="project-data-heading"><span className="project-kicker">02 / Escala</span><h2>Dimensão do projecto</h2><p>Valores de referência confirmados para o projecto da igreja.</p></div>
+            <div className="project-data-list">{dimensions.map(([label, value]) => <div className="project-data-row" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
           </div>
         </section>
 
         <section className="project-media-section section-padding">
           <div className="container">
-            <div className="project-section-heading">
-              <div><span className="project-kicker">03 / Conteúdo visual</span><h2>Vídeo da obra</h2></div>
-              <p>Registo visual da execução da Igreja em Palanca.</p>
-            </div>
-            <div className="project-media-layout project-media-layout--single">
-              <div className="project-video-card">
-                <video src={VIDEO_URL} poster={PHOTO_URL} controls playsInline preload="none" aria-label="Vídeo da execução da igreja em Palanca" />
-                <div className="project-video-card__caption">
-                  <span>Vídeo da obra</span>
-                  <p>Registo visual da execução da Igreja em Palanca.</p>
-                </div>
-              </div>
-            </div>
+            <div className="project-section-heading"><div><span className="project-kicker">03 / Conteúdo visual</span><h2>Vídeo da obra</h2></div><p>Registo visual da execução da Igreja em Palanca.</p></div>
+            <div className="project-media-layout project-media-layout--single"><div className="project-video-card"><video src={VIDEO_URL} poster={PHOTO_URL} controls playsInline preload="none" aria-label="Vídeo da execução da igreja em Palanca" /><div className="project-video-card__caption"><span>Vídeo da obra</span><p>Registo visual da execução da Igreja em Palanca.</p></div></div></div>
           </div>
         </section>
 
-        <section className="project-cta-section">
-          <div className="container project-cta">
-            <div><span className="project-kicker">LB Gênios · Projectos e obras</span><h2>Execução com clareza em cada fase.</h2></div>
-            <a href="https://wa.me/244933165367?text=Olá%2C%20gostaria%20de%20saber%20mais%20sobre%20o%20projecto%20da%20igreja%20em%20Palanca." target="_blank" rel="noreferrer" className="button button--yellow">Falar com a equipa <ArrowUpRight size={16} /></a>
-          </div>
-        </section>
+        <section className="project-cta-section"><div className="container project-cta"><div><span className="project-kicker">LB Gênios · Projectos e obras</span><h2>Execução com clareza em cada fase.</h2></div><a href="https://wa.me/244933165367?text=Ol%C3%A1%2C%20gostaria%20de%20saber%20mais%20sobre%20o%20projecto%20da%20igreja%20em%20Palanca." target="_blank" rel="noreferrer" className="button button--yellow">Falar com a equipa <ArrowUpRight size={16} /></a></div></section>
       </main>
-
-      <footer className="project-footer">
-        <div className="container project-footer__inner">
-          <BrandMark />
-          <span>Murro Bento · Luanda · Angola</span>
-          <a href="mailto:geral@lbgenios.co.ao">geral@lbgenios.co.ao</a>
-        </div>
-      </footer>
-    </div>
+    </SiteLayout>
   );
 }
