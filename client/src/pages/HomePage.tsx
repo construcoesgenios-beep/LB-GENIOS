@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Link } from "wouter";
+import ServiceCarousel from "@/components/ServiceCarousel";
 import { AssistantPanel } from "./Home";
 import { SiteLayout } from "@/components/SiteChrome";
 import { formatNewsDate } from "@/lib/newsFormat";
@@ -9,7 +10,6 @@ import { useNewsFeed } from "@/lib/useNewsFeed";
 import {
   COMPANY,
   PROJECT_VIDEOS,
-  SERVICES,
   WORK_PHOTOS,
   whatsappLink,
 } from "@/lib/siteData";
@@ -214,14 +214,7 @@ export default function HomePage() {
               <h2 id="services-title">Soluções para cada fase da obra.</h2>
               <p>Conheça as áreas de trabalho e consulte a equipa para enquadrar o seu projecto.</p>
             </div>
-            <div className="service-grid">
-              {SERVICES.map((service) => (
-                <Link className="service-card" key={service.slug} href={`/servicos/${service.slug}`}>
-                  <div><h3>{service.title}</h3><p>{service.shortDescription}</p></div>
-                  <ArrowUpRight size={17} />
-                </Link>
-              ))}
-            </div>
+            <ServiceCarousel variant="home" />
             <Link className="button button--yellow section-action" href="/servicos">Ver Serviços <ArrowRight size={15} /></Link>
           </div>
         </section>

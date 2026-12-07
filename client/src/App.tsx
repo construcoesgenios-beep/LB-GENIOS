@@ -13,7 +13,6 @@ import {
   ContactsPage,
   NewsPage,
   QuotePage,
-  ServiceDetailPage,
   ServicesPage,
   WorksPage,
 } from "./pages/SitePages";
@@ -27,7 +26,6 @@ function Router() {
       <Route path="/" component={HomePage} />
       <Route path="/sobre-nos" component={AboutPage} />
       <Route path="/servicos" component={ServicesPage} />
-      <Route path="/servicos/:slug">{(params) => <ServiceDetailPage slug={params.slug} />}</Route>
       <Route path="/obras/igreja" component={ChurchProject} />
       <Route path="/obras/moradia-t4-camama" component={VillaT4Project} />
       <Route path="/obras" component={WorksPage} />

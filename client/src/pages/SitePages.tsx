@@ -1,17 +1,16 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, CalendarDays, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { Link } from "wouter";
+import ServiceCarousel from "@/components/ServiceCarousel";
 import { SiteLayout } from "@/components/SiteChrome";
 import { formatNewsDate } from "@/lib/newsFormat";
 import { useNewsFeed } from "@/lib/useNewsFeed";
 import {
   COMPANY,
-  SERVICES,
   WORKS,
   whatsappLink,
 } from "@/lib/siteData";
 import type { NewsFeedItem } from "@shared/news";
-import NotFound from "./NotFound";
 
 function PageHero({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) {
   return (
@@ -68,46 +67,7 @@ export function ServicesPage() {
       <main>
         <PageHero eyebrow="O que fazemos" title="Serviços" description="Consulte as áreas de serviço da LB Gênios. O âmbito, os prazos e as condições são definidos de acordo com cada projecto." />
         <PageSection eyebrow="01 / Áreas de actuação" title="Soluções para a sua obra">
-          <div className="service-grid service-grid--page">
-            {SERVICES.map((service, index) => (
-              <Link key={service.slug} className="service-card" href={`/servicos/${service.slug}`}>
-                <span className="service-card__number">0{index + 1}</span>
-                <div><h3>{service.title}</h3><p>{service.shortDescription}</p></div>
-                <ArrowUpRight size={17} />
-              </Link>
-            ))}
-          </div>
-          <div className="page-inline-cta"><QuoteCTA /></div>
-        </PageSection>
-      </main>
-    </SiteLayout>
-  );
-}
-
-export function ServiceDetailPage({ slug }: { slug: string }) {
-  const service = SERVICES.find((item) => item.slug === slug);
-  if (!service) return <NotFound />;
-  return (
-    <SiteLayout className="public-page">
-      <main>
-        <PageHero eyebrow="Serviços / detalhe" title={service.title} description={service.shortDescription} />
-        <section className="section-padding service-detail-section">
-          <div className="container service-detail-layout">
-            <div className="service-detail-copy">
-              <span className="eyebrow">A LB Gênios</span>
-              <h2>{service.title} com acompanhamento próximo.</h2>
-              <p>{service.description}</p>
-              <p>Âmbito detalhado, especificações e condições: <strong>A preencher</strong>.</p>
-              <QuoteCTA />
-            </div>
-            <div className={`service-detail-media ${service.photo ? "" : "service-detail-media--empty"}`}>
-              {service.photo ? <img src={service.photo} alt={service.photoAlt} loading="lazy" /> : <span>A preencher</span>}
-              <small>{service.photoCaption}</small>
-            </div>
-          </div>
-        </section>
-        <PageSection eyebrow="Próximo passo" title="Fale-nos do seu projecto">
-          <div className="info-card info-card--wide"><p>Partilhe o tipo de trabalho, a localização e os seus objectivos para a equipa poder analisar o pedido.</p><QuoteCTA /></div>
+          <ServiceCarousel variant="page" />
         </PageSection>
       </main>
     </SiteLayout>
