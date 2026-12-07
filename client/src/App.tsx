@@ -3,6 +3,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
 import { Route, Switch } from "wouter";
+import BackButton from "@/components/BackButton";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import ChurchProject from "./pages/ChurchProject";
@@ -32,10 +33,11 @@ function Router() {
       <Route path="/noticias" component={NewsPage} />
       <Route path="/orcamento" component={QuotePage} />
       <Route path="/contactos" component={ContactsPage} />
-      <Route path="/candidaturas" component={CandidaturasPage} />
+      <Route path="/candidaturas/processo">{() => <CandidaturasPage view="process" />}</Route>
+      <Route path="/candidaturas">{() => <CandidaturasPage view="cover" />}</Route>
       <Route path="/portfolio">
         {() => (
-          <Suspense fallback={<main className="portfolio-reader"><p className="portfolio-reader__status" role="status">A preparar a visualização…</p></main>}>
+          <Suspense fallback={<><div className="portfolio-reader__toolbar"><BackButton returnTo={typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("from")} /></div><main className="portfolio-reader"><p className="portfolio-reader__status" role="status">A preparar a visualização…</p></main></>}>
             <PortfolioViewerPage />
           </Suspense>
         )}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import ServiceCarousel from "@/components/ServiceCarousel";
 import { AssistantPanel } from "./Home";
 import { SiteLayout } from "@/components/SiteChrome";
@@ -110,6 +110,7 @@ function ConstructionIllustration() {
 }
 
 export default function HomePage() {
+  const [location] = useLocation();
   const [featuredNewsId, setFeaturedNewsId] = useState<string | null>(null);
   const newsQuery = useNewsFeed();
   const newsItems = newsQuery.data?.items ?? [];
@@ -226,7 +227,7 @@ export default function HomePage() {
               <h2 id="works-title">Obras e portfólio.</h2>
               <p>Consulte o documento institucional da LB Gênios.</p>
             </div>
-            <a className="portfolio-toggle" href="/portfolio" target="_blank" rel="noopener noreferrer">
+            <a className="portfolio-toggle" href={`/portfolio?from=${encodeURIComponent(location)}`} target="_blank" rel="noopener noreferrer">
               <span>Ver Portfólio</span><ArrowUpRight size={19} aria-hidden="true" />
             </a>
           </div>

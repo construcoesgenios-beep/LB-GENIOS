@@ -103,7 +103,7 @@ function GenderField() {
   );
 }
 
-export default function CandidaturasPage() {
+export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | "process" }) {
   const [areaId, setAreaId] = useState<AreaId | null>(null);
   const [role, setRole] = useState<string | null>(null);
   const [residence, setResidence] = useState("");
@@ -144,20 +144,21 @@ export default function CandidaturasPage() {
   };
 
   return (
-    <SiteLayout className="applications-page">
+    <SiteLayout className="applications-page" hideFooter={view === "cover"}>
       <main>
-        <section className="application-hero">
-          <div className="container application-hero__inner">
-            <div>
-              <span className="application-kicker">Oportunidades · LB Gênios</span>
-              <h1>Candidaturas</h1>
-              <p>Escolha a área e a função que melhor se ajustam ao seu perfil. O processo é simples e organizado por etapas.</p>
+        {view === "cover" ? (
+          <section className="application-hero" aria-labelledby="candidaturas-title">
+            <div className="container application-hero__inner">
+              <div>
+                <span className="application-kicker">Oportunidades · LB Gênios</span>
+                <h1 id="candidaturas-title">Candidaturas</h1>
+                <p>Escolha a área e a função que melhor se ajustam ao seu perfil. O processo é simples e organizado por etapas.</p>
+              </div>
+              <Link className="button application-button" href="/candidaturas/processo">Candidatar-se <ArrowRight size={16} /></Link>
             </div>
-            <a className="button application-button" href="#area-selection">Candidatar-se <ArrowRight size={16} /></a>
-          </div>
-        </section>
-
-        <section className="application-section section-padding" aria-labelledby="application-title">
+          </section>
+        ) : (
+          <section className="application-section section-padding" aria-labelledby="application-title">
           <div className="container">
             <div className="application-page-heading">
               <span className="application-kicker">Processo de candidatura</span>
@@ -353,7 +354,8 @@ export default function CandidaturasPage() {
               <a className="button application-button application-button--outline" href={whatsappLink("Olá, gostaria de esclarecer uma dúvida sobre candidaturas na LB Gênios.")} target="_blank" rel="noreferrer"><MessageCircle size={16} /> WhatsApp</a>
             </div>
           </div>
-        </section>
+          </section>
+        )}
       </main>
     </SiteLayout>
   );

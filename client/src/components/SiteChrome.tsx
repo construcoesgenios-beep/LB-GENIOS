@@ -1,6 +1,7 @@
 import { Mail, MessageCircle } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
+import BackButton from "@/components/BackButton";
 import { COMPANY, whatsappLink } from "@/lib/siteData";
 
 const navigation = [
@@ -106,12 +107,14 @@ export function SiteFooter({ hideWhatsApp = false }: { hideWhatsApp?: boolean })
   );
 }
 
-export function SiteLayout({ children, className = "", hideWhatsApp = false }: { children: ReactNode; className?: string; hideWhatsApp?: boolean }) {
+export function SiteLayout({ children, className = "", hideWhatsApp = false, hideFooter = false }: { children: ReactNode; className?: string; hideWhatsApp?: boolean; hideFooter?: boolean }) {
+  const [location] = useLocation();
   return (
     <div className={`site-shell ${className}`.trim()}>
       <SiteHeader hideWhatsApp={hideWhatsApp} />
+      {location !== "/" && <div className="page-back-row"><div className="container page-back-row__inner"><BackButton /></div></div>}
       {children}
-      <SiteFooter hideWhatsApp={hideWhatsApp} />
+      {!hideFooter && <SiteFooter hideWhatsApp={hideWhatsApp} />}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   type PDFPageProxy,
 } from "pdfjs-dist/legacy/build/pdf.mjs";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+import BackButton from "@/components/BackButton";
 import { PORTFOLIO } from "@/lib/siteData";
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
@@ -93,16 +94,19 @@ export default function PortfolioViewerPage() {
   }, []);
 
   return (
-    <main className="portfolio-reader" aria-label="Visualização do Portfólio LB Gênios">
-      {hasError ? (
-        <p className="portfolio-reader__status" role="alert">Não foi possível abrir o Portfólio neste momento.</p>
-      ) : documentProxy ? (
-        Array.from({ length: documentProxy.numPages }, (_, index) => (
-          <PortfolioPageCanvas key={index + 1} documentProxy={documentProxy} pageNumber={index + 1} />
-        ))
-      ) : (
-        <p className="portfolio-reader__status" role="status">A preparar a visualização…</p>
-      )}
-    </main>
+    <>
+      <div className="portfolio-reader__toolbar"><BackButton returnTo={new URLSearchParams(window.location.search).get("from")} /></div>
+      <main className="portfolio-reader" aria-label="Visualização do Portfólio LB Gênios">
+        {hasError ? (
+          <p className="portfolio-reader__status" role="alert">Não foi possível abrir o Portfólio neste momento.</p>
+        ) : documentProxy ? (
+          Array.from({ length: documentProxy.numPages }, (_, index) => (
+            <PortfolioPageCanvas key={index + 1} documentProxy={documentProxy} pageNumber={index + 1} />
+          ))
+        ) : (
+          <p className="portfolio-reader__status" role="status">A preparar a visualização…</p>
+        )}
+      </main>
+    </>
   );
 }
