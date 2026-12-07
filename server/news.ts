@@ -36,6 +36,7 @@ const MAX_FEED_CHARS = 1_500_000;
 const MAX_SUMMARY_CHARS = 360;
 const FETCH_TIMEOUT_MS = 7_000;
 const MAX_ITEMS = 20;
+const DUPLICATE_TITLE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 const TOPIC_PATTERN = /\b(civil engineering|construction|construction industry|construction market|construction output|construction price|building permit|building permits|building construction|building industry|buildings?|real estate|property market|housing|house prices?|infrastructure|infrastructures|transport infrastructure|energy infrastructure|urban development|roads?|railways?|bridges?|airports?|ports?|engenharia civil|construcao civil|construcao|imobiliario|imobiliaria|imoveis|mercado imobiliario|habitacao|mercado habitacional|infraestrutura|infraestruturas|edificios?|obras|estradas?|ferrovias?|pontes?|aeroportos?|portos?)\b/;
 const EXCLUDED_PATTERN = /\b(football|soccer|futebol|sport|sports|desporto|desportos|politics|political|politica|politico|politicos|election|elections|campaign|parliament|senate|congress|politician|gossip|celebrity|celebrities|fofoca|reality show|showbiz|entertainment|telenovela|scandal|fashion|movie star)\b/;
@@ -206,12 +207,15 @@ function overlapRatio(left: string, right: string): number {
   return intersection / Math.min(leftWords.size, rightWords.size);
 }
 
-function deduplicate(items: NewsFeedItem[]): NewsFeedItem[] {
+export function deduplicateNews(items: NewsFeedItem[]): NewsFeedItem[] {
   const seenUrls = new Set<string>();
   const unique: NewsFeedItem[] = [];
-  for (const item of items.sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))) {
+  for (const item of [...items].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))) {
     if (seenUrls.has(item.url)) continue;
-    if (unique.some((existing) => overlapRatio(existing.title, item.title) >= 0.82)) continue;
+    if (unique.some((existing) => {
+      const publishedDifference = Math.abs(Date.parse(existing.publishedAt) - Date.parse(item.publishedAt));
+      return publishedDifference <= DUPLICATE_TITLE_WINDOW_MS && overlapRatio(existing.title, item.title) >= 0.82;
+    })) continue;
     seenUrls.add(item.url);
     unique.push(item);
     if (unique.length >= MAX_ITEMS) break;
@@ -239,7 +243,7 @@ async function fetchSource(source: FeedSource): Promise<NewsFeedItem[]> {
 
 async function loadNewsSnapshot(): Promise<NewsFeedSnapshot> {
   const sourceResults = await Promise.all(FEEDS.map(fetchSource));
-  const items = deduplicate(sourceResults.flat());
+  const items = deduplicateNews(sourceResults.flat());
   return {
     items: await translateNewsItems(items),
     updatedAt: new Date().toISOString(),

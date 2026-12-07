@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseNewsFeed } from "./news";
+import type { NewsFeedItem } from "../shared/news";
+import { deduplicateNews, parseNewsFeed } from "./news";
 
 const commissionSource = {
   name: "Comissão Europeia",
@@ -7,6 +8,16 @@ const commissionSource = {
 };
 
 const recentDate = () => new Date(Date.now() - 60_000).toUTCString();
+const newsItem = (id: string, title: string, daysAgo: number): NewsFeedItem => ({
+  id,
+  title,
+  summary: "Dados mensais da construção.",
+  source: "Fonte oficial",
+  url: `https://commission.europa.eu/news/${id}`,
+  publishedAt: new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000).toISOString(),
+  licenseName: "CC BY 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+});
 
 describe("parseNewsFeed", () => {
   it("parses a recent, on-topic RSS item and attaches its reuse attribution", () => {
@@ -60,6 +71,24 @@ describe("parseNewsFeed", () => {
     `;
 
     expect(parseNewsFeed(xml, commissionSource)).toHaveLength(1);
+  });
+
+  it("does not collapse monthly construction reports with similar wording", () => {
+    const items = [
+      newsItem("new-report", "Production in construction up by 0.1% in the euro area", 18),
+      newsItem("prior-report", "Production in construction up by 1.8% in the euro area", 48),
+    ];
+
+    expect(deduplicateNews(items)).toHaveLength(2);
+  });
+
+  it("still removes highly similar articles published in the same week", () => {
+    const items = [
+      newsItem("latest-copy", "Production in construction up by 0.1% in the euro area", 2),
+      newsItem("same-week-copy", "Production in construction up by 1.8% in the euro area", 3),
+    ];
+
+    expect(deduplicateNews(items)).toHaveLength(1);
   });
 
   it("excludes irrelevant, political, stale, future-dated and untrusted-link items", () => {
