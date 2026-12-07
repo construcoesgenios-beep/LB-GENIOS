@@ -8,6 +8,7 @@ const navigation = [
   { label: "Sobre Nós", href: "/sobre-nos" },
   { label: "Serviços", href: "/servicos" },
   { label: "Obras", href: "/obras" },
+  { label: "Candidaturas", href: "/candidaturas" },
   { label: "Notícias", href: "/noticias" },
   { label: "Orçamento", href: "/orcamento", cta: true },
   { label: "Contactos", href: "/contactos" },

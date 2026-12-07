@@ -10,7 +10,6 @@ import {
   PORTFOLIO,
   PROJECT_VIDEOS,
   SERVICES,
-  TRUST_METRICS,
   WORKS,
   WORK_PHOTOS,
   whatsappLink,
@@ -98,15 +97,14 @@ export default function HomePage() {
               </h1>
               <p className="hero-lead">Construção, reabilitação e acabamentos acompanhados com responsabilidade e atenção ao detalhe.</p>
               <div className="hero-actions">
-                <Link className="button button--yellow" href="/orcamento">Pedir Orçamento <ArrowUpRight size={16} /></Link>
-                <a className="text-link" href={whatsappLink()} target="_blank" rel="noreferrer"><MessageCircle size={15} /> Falar no WhatsApp</a>
+                <Link className="button button--yellow button--quote" href="/orcamento">Pedir Orçamento <ArrowUpRight size={16} /></Link>
+                <Link className="button button--candidate" href="/candidaturas">Candidatar-se <ArrowUpRight size={16} /></Link>
               </div>
-              <div className="hero-proof" aria-label="Números de confiança">
-                {TRUST_METRICS.map((metric) => (
-                  <div key={metric.label}><strong>{metric.value}</strong><span>{metric.label}</span></div>
-                ))}
+              <div className="hero-proof" aria-label="Informações sobre a LB Gênios">
+                <div><strong>Mais de 6 anos</strong><span>a servir o mundo</span></div>
+                <div><strong>{WORKS.length > 0 ? WORKS.length : "A preencher"}</strong><span>obras publicadas</span></div>
+                <div><strong>Em cada etapa</strong><span>da visita à entrega</span></div>
               </div>
-              <div className="hero-note"><span className="hero-note__line" />Indicadores públicos a confirmar.</div>
             </div>
             <div className="hero-visual">
               <div className="hero-visual__frame">
@@ -128,7 +126,10 @@ export default function HomePage() {
             <div className="brand-statement__detail">
               <span className="eyebrow">A LB Gênios</span>
               <p>Uma equipa dedicada à engenharia, construção civil, reabilitação e acabamentos. História e dados institucionais adicionais: A preencher.</p>
-              <Link className="button button--blue" href="/sobre-nos">Saber Mais <ArrowUpRight size={15} /></Link>
+              <div className="brand-statement__actions">
+                <Link className="button button--blue" href="/sobre-nos">Saber Mais <ArrowUpRight size={15} /></Link>
+                <a className="button button--blue" href={whatsappLink()} target="_blank" rel="noreferrer"><MessageCircle size={15} /> Falar no WhatsApp</a>
+              </div>
             </div>
           </div>
         </section>

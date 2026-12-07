@@ -15,16 +15,6 @@ export const WORK_PHOTOS = {
   villa: "/manus-storage/moradia-t4-camama-thumb.webp",
 };
 
-/**
- * Estes valores são deliberadamente zero até a equipa confirmar números públicos.
- * Actualize apenas com dados confirmados.
- */
-export const TRUST_METRICS = [
-  { value: 0, label: "Anos de experiência" },
-  { value: 0, label: "Obras entregues" },
-  { value: 0, label: "Clientes satisfeitos" },
-] as const;
-
 export type ServiceItem = {
   slug: string;
   title: string;

@@ -5,6 +5,7 @@ import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import ChurchProject from "./pages/ChurchProject";
+import CandidaturasPage from "./pages/CandidaturasPage";
 import HomePage from "./pages/HomePage";
 import {
   AboutPage,
@@ -32,6 +33,7 @@ function Router() {
       <Route path="/noticias/:slug">{(params) => <NewsDetailPage slug={params.slug} />}</Route>
       <Route path="/orcamento" component={QuotePage} />
       <Route path="/contactos" component={ContactsPage} />
+      <Route path="/candidaturas" component={CandidaturasPage} />
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
     </Switch>
