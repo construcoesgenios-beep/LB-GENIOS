@@ -118,6 +118,38 @@ export const WORKS: WorkItem[] = [
   },
 ];
 
+export type ProjectVideo = {
+  title: string;
+  category: string;
+  description: string;
+  video: string;
+  poster: string;
+  ariaLabel: string;
+  href: string;
+};
+
+/** Existing real project videos, reused on the Home as visible proof of work. */
+export const PROJECT_VIDEOS: ProjectVideo[] = [
+  {
+    title: "Igreja Palanca",
+    category: "Construção · Palanca · Luanda",
+    description: "Registo visual da execução da Igreja em Palanca.",
+    video: "/manus-storage/igreja-palanca_98c74325.mp4",
+    poster: WORK_PHOTOS.church,
+    ariaLabel: "Vídeo real da execução da Igreja Palanca.",
+    href: "/obras/igreja",
+  },
+  {
+    title: "Casa T4 Camama",
+    category: "Acabamentos · Camama · Luanda",
+    description: "Registo visual da fase actual da moradia T4 em Camama.",
+    video: "/manus-storage/moradia-t4-camama_61c50977.mp4",
+    poster: WORK_PHOTOS.villa,
+    ariaLabel: "Vídeo real da Casa T4 Camama.",
+    href: "/obras/moradia-t4-camama",
+  },
+];
+
 export const PORTFOLIO = {
   pdf: "/manus-storage/portfolio-lb-genios-construcao_3ec94ee5.pdf",
   pages: [

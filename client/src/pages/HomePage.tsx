@@ -8,6 +8,7 @@ import {
   NEWS_ARTICLES,
   NEWS_PLACEHOLDERS,
   PORTFOLIO,
+  PROJECT_VIDEOS,
   SERVICES,
   TRUST_METRICS,
   WORKS,
@@ -49,6 +50,22 @@ function NewsCard({ article }: { article: (typeof NEWS_PLACEHOLDERS)[number] }) 
   );
 }
 
+function ProjectVideoCard({ video, index }: { video: (typeof PROJECT_VIDEOS)[number]; index: string }) {
+  return (
+    <article className="proof-video-card">
+      <div className="proof-video-card__player">
+        <video src={video.video} poster={video.poster} controls playsInline preload="none" aria-label={video.ariaLabel} />
+      </div>
+      <div className="proof-video-card__body">
+        <span className="proof-video-card__index">Vídeo 0{index} · {video.category}</span>
+        <h3>{video.title}</h3>
+        <p>{video.description}</p>
+        <Link className="text-link" href={video.href}>Ver projecto <ArrowRight size={14} /></Link>
+      </div>
+    </article>
+  );
+}
+
 export default function HomePage() {
   const [portfolioOpen, setPortfolioOpen] = useState(false);
   const newsToShow = NEWS_ARTICLES.length > 0 ? NEWS_ARTICLES.slice(0, 3) : NEWS_PLACEHOLDERS;
@@ -63,7 +80,22 @@ export default function HomePage() {
           </div>
           <div className="container hero-grid">
             <div className="hero-copy">
-              <h1 id="home-title">Qualidade que se vê,<br /><em>em cada detalhe</em> da sua obra.</h1>
+              <h1 id="home-title" className="hero-title">
+                <span className="hero-title__line">
+                  <span className="hero-title__word" style={{ animationDelay: "0ms" }}>Qualidade</span>{" "}
+                  <span className="hero-title__word" style={{ animationDelay: "80ms" }}>que</span>{" "}
+                  <span className="hero-title__word" style={{ animationDelay: "160ms" }}>se</span>{" "}
+                  <span className="hero-title__word" style={{ animationDelay: "240ms" }}>vê,</span>
+                </span>
+                <span className="hero-title__line">
+                  <span className="hero-title__word hero-title__word--accent" style={{ animationDelay: "320ms" }}>em</span>{" "}
+                  <span className="hero-title__word hero-title__word--accent" style={{ animationDelay: "400ms" }}>cada</span>{" "}
+                  <span className="hero-title__word hero-title__word--accent" style={{ animationDelay: "480ms" }}>detalhe</span>{" "}
+                  <span className="hero-title__word" style={{ animationDelay: "560ms" }}>da</span>{" "}
+                  <span className="hero-title__word" style={{ animationDelay: "640ms" }}>sua</span>{" "}
+                  <span className="hero-title__word" style={{ animationDelay: "720ms" }}>obra.</span>
+                </span>
+              </h1>
               <p className="hero-lead">Construção, reabilitação e acabamentos acompanhados com responsabilidade e atenção ao detalhe.</p>
               <div className="hero-actions">
                 <Link className="button button--yellow" href="/orcamento">Pedir Orçamento <ArrowUpRight size={16} /></Link>
@@ -157,10 +189,23 @@ export default function HomePage() {
           </div>
         </section>
 
+        <section className="proof-video-section section-padding" aria-labelledby="proof-video-title">
+          <div className="container">
+            <SectionLabel index="04" children="Prova em vídeo" />
+            <div className="section-heading">
+              <h2 id="proof-video-title">Veja as obras em movimento.</h2>
+              <p>Registos reais de projectos da LB Gênios, apresentados pela equipa.</p>
+            </div>
+            <div className="proof-video-grid">
+              {PROJECT_VIDEOS.map((video, index) => <ProjectVideoCard key={video.title} video={video} index={`${index + 1}`} />)}
+            </div>
+          </div>
+        </section>
+
         <section className="process-section section-padding" aria-labelledby="process-title">
           <div className="container process-grid">
             <div>
-              <SectionLabel index="04" children="Como Trabalhamos" />
+              <SectionLabel index="05" children="Como Trabalhamos" />
               <h2 id="process-title">Um processo claro, do primeiro contacto à entrega.</h2>
               <p className="process-intro">Cada projecto tem necessidades próprias. As etapas e o âmbito são alinhados com o cliente antes do início dos trabalhos.</p>
             </div>
@@ -179,7 +224,7 @@ export default function HomePage() {
 
         <section className="testimonials-section section-padding" aria-labelledby="testimonials-title">
           <div className="container">
-            <SectionLabel index="05" children="Testemunhos" />
+            <SectionLabel index="06" children="Testemunhos" />
             <div className="section-heading"><h2 id="testimonials-title">A experiência dos nossos clientes.</h2><p>Testemunhos por inserir quando forem disponibilizados e aprovados.</p></div>
             <div className="testimonials-grid testimonials-grid--slots">
               {[1, 2, 3].map((slot) => (
@@ -195,7 +240,7 @@ export default function HomePage() {
 
         <section className="news-section section-padding" aria-labelledby="news-title">
           <div className="container">
-            <SectionLabel index="06" children="Notícias" />
+            <SectionLabel index="07" children="Notícias" />
             <div className="section-heading"><h2 id="news-title">Notícias &amp; Novidades</h2><p>Actualizações da empresa e dos projectos. Conteúdo editorial: A preencher.</p></div>
             <div className="news-grid">
               {newsToShow.map((article) => <NewsCard key={article.slug} article={article} />)}
@@ -206,7 +251,7 @@ export default function HomePage() {
 
         <section className="assistant-section section-padding" id="contactos" aria-labelledby="contact-home-title">
           <div className="container">
-            <SectionLabel index="07" children="Contacto" />
+            <SectionLabel index="08" children="Contacto" />
             <div className="assistant-grid contact-home-grid">
               <div className="assistant-intro">
                 <h2 id="contact-home-title">Vamos falar da sua obra?</h2>
