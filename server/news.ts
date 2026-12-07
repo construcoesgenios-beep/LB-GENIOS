@@ -1,5 +1,5 @@
 import { COMMISSION_CC_BY_URL, type NewsFeedItem, type NewsFeedSnapshot } from "../shared/news";
-import { isUsableTranslation, translateNewsText } from "./newsTranslation";
+import { isUsableTranslation, removePublisherMentions, translateNewsText } from "./newsTranslation";
 
 type FeedSource = {
   name: string;
@@ -61,12 +61,7 @@ async function translateNewsItems(items: NewsFeedItem[]): Promise<NewsFeedItem[]
         if (item.summary) {
           const translatedSummary = await translateNewsText(item.summary);
           if (isUsableTranslation(item.summary, translatedSummary)) {
-            summary = translatedSummary
-              .replace(/\bEurostat\b/gi, "")
-              .replace(/\b(?:Comissão Europeia|European Commission|BBC|CNN|Euronews)\b/gi, "")
-              .replace(/\s+([,.;:])/g, "$1")
-              .replace(/\s{2,}/g, " ")
-              .trim();
+            summary = removePublisherMentions(translatedSummary);
           }
         }
         return { ...item, title, summary };

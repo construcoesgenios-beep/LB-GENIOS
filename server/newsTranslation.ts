@@ -64,6 +64,17 @@ export function isUsableTranslation(original: string, translated: string | null 
   );
 }
 
+export function removePublisherMentions(text: string): string {
+  return text
+    .replace(/\b(?:do|da)\s+Eurostat(?:,?\s+(?:o\s+)?(?:serviço|organismo|gabinete)(?:\s+de estatística)?\s+da\s+(?:União Europeia|UE))?/gi, "")
+    .replace(/\bEurostat\b/gi, "")
+    .replace(/\b(?:Comissão Europeia|European Commission|BBC|CNN|Euronews)\b/gi, "")
+    .replace(/\s+([,.;:])/g, "$1")
+    .replace(/\s+(?:do|da|de)\s*$/i, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 async function translateSegment(segment: string): Promise<string | null> {
   const cacheKey = `${segment}\u0000en|pt-PT`;
   const cached = TRANSLATION_CACHE.get(cacheKey);

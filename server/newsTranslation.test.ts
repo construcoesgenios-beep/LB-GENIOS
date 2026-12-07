@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { containsEnglishMarkers, isUsableTranslation, splitTranslationSegments } from "./newsTranslation";
+import { containsEnglishMarkers, isUsableTranslation, removePublisherMentions, splitTranslationSegments } from "./newsTranslation";
 
 describe("news translation helpers", () => {
   it("splits long text into segments below the MyMemory byte limit", () => {
@@ -33,5 +33,12 @@ describe("news translation helpers", () => {
     expect(isUsableTranslation(untranslated, "A produção na construção aumentou segundo os dados mais recentes.")).toBe(true);
     expect(isUsableTranslation(untranslated, "Construction output increased according to the figures.")).toBe(false);
     expect(isUsableTranslation(untranslated, null)).toBe(false);
+  });
+
+  it("removes publisher names and attached institutional wording without leaving a dangling preposition", () => {
+    const sanitized = removePublisherMentions("De acordo com as primeiras estimativas do Eurostat, o serviço de estatística da União Europeia.");
+
+    expect(sanitized).toBe("De acordo com as primeiras estimativas.");
+    expect(sanitized).not.toMatch(/Eurostat|Comissão Europeia|BBC|CNN|Euronews/i);
   });
 });
