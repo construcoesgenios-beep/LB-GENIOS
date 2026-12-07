@@ -48,8 +48,22 @@ describe("parseNewsFeed", () => {
     expect(items[0]?.summary).toContain("Construction output and building activity");
   });
 
+  it("keeps construction news within the 60-day rotation window", () => {
+    const date = new Date(Date.now() - 48 * 24 * 60 * 60 * 1000).toUTCString();
+    const xml = `
+      <rss><channel><item>
+        <title>Production in construction rises in the euro area</title>
+        <link>https://commission.europa.eu/news/construction-monthly-update</link>
+        <pubDate>${date}</pubDate>
+        <description>Construction output and infrastructure activity changed this month.</description>
+      </item></channel></rss>
+    `;
+
+    expect(parseNewsFeed(xml, commissionSource)).toHaveLength(1);
+  });
+
   it("excludes irrelevant, political, stale, future-dated and untrusted-link items", () => {
-    const staleDate = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toUTCString();
+    const staleDate = new Date(Date.now() - 75 * 24 * 60 * 60 * 1000).toUTCString();
     const futureDate = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toUTCString();
     const xml = `
       <rss><channel>

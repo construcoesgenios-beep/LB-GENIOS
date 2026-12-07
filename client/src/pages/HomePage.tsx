@@ -4,6 +4,7 @@ import { Link } from "wouter";
 import { AssistantPanel } from "./Home";
 import { SiteLayout } from "@/components/SiteChrome";
 import { formatNewsDate } from "@/lib/newsFormat";
+import { chooseFeaturedNews } from "@/lib/newsRotation";
 import { useNewsFeed } from "@/lib/useNewsFeed";
 import {
   COMPANY,
@@ -14,6 +15,25 @@ import {
   whatsappLink,
 } from "@/lib/siteData";
 import type { NewsFeedItem } from "@shared/news";
+
+const LAST_FEATURED_NEWS_KEY = "lb-genios:last-featured-news";
+
+function getLastFeaturedNewsId(): string | null {
+  try {
+    return window.localStorage.getItem(LAST_FEATURED_NEWS_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function rememberFeaturedNews(id: string | null) {
+  if (!id) return;
+  try {
+    window.localStorage.setItem(LAST_FEATURED_NEWS_KEY, id);
+  } catch {
+    // Keep the in-memory rotation working when browser storage is unavailable.
+  }
+}
 
 function SectionLabel({ children }: { children: string }) {
   return <div className="section-label">{children}</div>;
@@ -102,15 +122,16 @@ export default function HomePage() {
       return;
     }
 
-    const chooseRandomArticle = (currentId?: string | null) => {
-      const alternatives = newsItems.filter((item) => item.id !== currentId);
-      const pool = alternatives.length > 0 ? alternatives : newsItems;
-      return pool[Math.floor(Math.random() * pool.length)]?.id ?? null;
+    let lastSelectedId = getLastFeaturedNewsId();
+    const chooseRandomArticle = () => {
+      lastSelectedId = chooseFeaturedNews(newsItems, lastSelectedId)?.id ?? null;
+      rememberFeaturedNews(lastSelectedId);
+      return lastSelectedId;
     };
 
     setFeaturedNewsId(chooseRandomArticle());
     const rotation = window.setInterval(() => {
-      setFeaturedNewsId((currentId) => chooseRandomArticle(currentId));
+      setFeaturedNewsId(chooseRandomArticle());
     }, 75_000);
 
     return () => window.clearInterval(rotation);
@@ -175,6 +196,19 @@ export default function HomePage() {
           </div>
         </section>
 
+        <section className="proof-video-section section-padding" aria-labelledby="proof-video-title">
+          <div className="container">
+            <SectionLabel>Prova social</SectionLabel>
+            <div className="section-heading">
+              <h2 id="proof-video-title">Veja as obras em movimento.</h2>
+              <p>Registos reais de projectos da LB Gênios, apresentados pela equipa.</p>
+            </div>
+            <div className="proof-video-grid">
+              {PROJECT_VIDEOS.map((video) => <ProjectVideoCard key={video.title} video={video} />)}
+            </div>
+          </div>
+        </section>
+
         <section className="services-section section-padding" aria-labelledby="services-title">
           <div className="container">
             <SectionLabel>Serviços</SectionLabel>
@@ -217,19 +251,6 @@ export default function HomePage() {
                 </object>
               </div>
             )}
-          </div>
-        </section>
-
-        <section className="proof-video-section section-padding" aria-labelledby="proof-video-title">
-          <div className="container">
-            <SectionLabel>Prova social</SectionLabel>
-            <div className="section-heading">
-              <h2 id="proof-video-title">Veja as obras em movimento.</h2>
-              <p>Registos reais de projectos da LB Gênios, apresentados pela equipa.</p>
-            </div>
-            <div className="proof-video-grid">
-              {PROJECT_VIDEOS.map((video) => <ProjectVideoCard key={video.title} video={video} />)}
-            </div>
           </div>
         </section>
 

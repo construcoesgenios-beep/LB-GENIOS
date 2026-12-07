@@ -895,3 +895,10 @@ img, video { max-width: 100%; }
   .hero-proof--single > div span { font-size: 11px; }
   .hero-proof--single > p { font-size: 11px; }
 }
+
+.brand-statement.section-padding { padding-bottom: 32px; }
+.brand-statement + .proof-video-section.section-padding { padding-top: 32px; }
+@media (max-width: 640px) {
+  .brand-statement.section-padding { padding-bottom: 18px; }
+  .brand-statement + .proof-video-section.section-padding { padding-top: 18px; }
+}

@@ -31,7 +31,7 @@ const FEEDS: FeedSource[] = [
 ];
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
-const MAX_AGE_MS = 45 * 24 * 60 * 60 * 1000;
+const MAX_AGE_MS = 60 * 24 * 60 * 60 * 1000;
 const MAX_FEED_CHARS = 1_500_000;
 const MAX_SUMMARY_CHARS = 360;
 const FETCH_TIMEOUT_MS = 7_000;
