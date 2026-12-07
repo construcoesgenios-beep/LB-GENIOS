@@ -860,3 +860,38 @@ img, video { max-width: 100%; }
   .illustration-drawings { stroke-dashoffset: 0; opacity: 1; }
   .brick-highlight, .illustration-measure-line { opacity: .8; }
 }
+
+
+.hero-proof--single {
+  width: min(100%, 500px);
+  display: grid;
+  grid-template-columns: 1fr;
+  justify-items: center;
+  gap: 7px;
+  margin: 20px auto 0;
+  padding: 15px 18px;
+  border: 1px solid rgba(255,192,0,.62);
+  border-left: 3px solid var(--yellow);
+  background: #050505;
+  text-align: center;
+}
+.hero-proof--single > div {
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  text-align: center;
+}
+.hero-proof--single > div strong { color: var(--yellow); font-size: 18px; line-height: 1.1; letter-spacing: .035em; }
+.hero-proof--single > div span { color: var(--white); font-size: 12px; font-weight: 700; }
+.hero-proof--single > p { margin: 0; color: rgba(255,255,255,.88); font-size: 12px; line-height: 1.45; }
+@media (max-width: 640px) {
+  .hero-proof--single { width: 100%; max-width: none; gap: 6px; margin-top: 17px; padding: 13px 10px; }
+  .hero-proof--single > div strong { font-size: 16px; }
+  .hero-proof--single > div span { font-size: 11px; }
+  .hero-proof--single > p { font-size: 11px; }
+}
