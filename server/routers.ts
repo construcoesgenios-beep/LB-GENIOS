@@ -5,6 +5,7 @@ import { invokeLLM } from "./_core/llm";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
 import { createLeadSubmission } from "./db";
+import { getNewsFeedSnapshot } from "./news";
 
 const chatMessageSchema = z.object({
   role: z.enum(["assistant", "user"]),
@@ -72,6 +73,12 @@ export const appRouter = router({
     create: publicProcedure.input(leadSchema).mutation(async ({ input }) => {
       const result = await createLeadSubmission(input);
       return { success: true, saved: result.saved };
+    }),
+  }),
+  news: router({
+    feed: publicProcedure.query(async ({ ctx }) => {
+      ctx.res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=900");
+      return getNewsFeedSnapshot();
     }),
   }),
 });

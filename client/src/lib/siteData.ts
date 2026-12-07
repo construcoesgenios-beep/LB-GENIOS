@@ -150,25 +150,3 @@ export const PORTFOLIO = {
     "/manus-storage/page-5_5fddd775.png",
   ],
 };
-
-export type NewsArticle = {
-  slug: string;
-  title: string;
-  date: string;
-  image: string | null;
-  summary: string;
-  body: string;
-};
-
-/** Add approved articles here, ordered from newest to oldest. */
-export const NEWS_ARTICLES: NewsArticle[] = [];
-
-/** Three editable cards for the requested empty news state; no article data is fabricated. */
-export const NEWS_PLACEHOLDERS: NewsArticle[] = Array.from({ length: 3 }, (_, index) => ({
-  slug: `a-preencher-${index + 1}`,
-  title: "A preencher",
-  date: "A preencher",
-  image: null,
-  summary: "A preencher",
-  body: "A preencher",
-}));

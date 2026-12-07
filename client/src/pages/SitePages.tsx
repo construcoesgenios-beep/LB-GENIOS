@@ -2,14 +2,15 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, CalendarDays, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { Link } from "wouter";
 import { SiteLayout } from "@/components/SiteChrome";
+import { formatNewsDate } from "@/lib/newsFormat";
+import { useNewsFeed } from "@/lib/useNewsFeed";
 import {
   COMPANY,
-  NEWS_ARTICLES,
-  NEWS_PLACEHOLDERS,
   SERVICES,
   WORKS,
   whatsappLink,
 } from "@/lib/siteData";
+import type { NewsFeedItem } from "@shared/news";
 import NotFound from "./NotFound";
 
 function PageHero({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) {
@@ -148,48 +149,40 @@ export function WorksPage() {
   );
 }
 
-function NewsCard({ article }: { article: (typeof NEWS_PLACEHOLDERS)[number] }) {
+function NewsCard({ article }: { article: NewsFeedItem }) {
   return (
     <article className="news-card">
-      <div className="news-card__image">{article.image ? <img src={article.image} alt="" loading="lazy" /> : <span>A preencher</span>}</div>
-      <div className="news-card__body"><span className="news-card__date"><CalendarDays size={13} />{article.date}</span><h3>{article.title}</h3><p>{article.summary}</p><Link className="text-link" href={`/noticias/${article.slug}`}>Ler Mais <ArrowRight size={14} /></Link></div>
+      <div className="news-card__body">
+        <span className="news-card__date"><CalendarDays size={13} /><time dateTime={article.publishedAt}>{formatNewsDate(article.publishedAt)}</time></span>
+        <h3>{article.title}</h3>
+        {article.summary && <p>{article.summary}</p>}
+        <p className="news-card__attribution">Fonte: <a href={article.url} target="_blank" rel="noopener noreferrer">{article.source}</a> · <a href={article.licenseUrl} target="_blank" rel="noopener noreferrer">{article.licenseName}</a>; resumo encurtado para apresentação.</p>
+        <a className="text-link" href={article.url} target="_blank" rel="noopener noreferrer">Ler na fonte original <ArrowUpRight size={14} /></a>
+      </div>
     </article>
   );
 }
 
 export function NewsPage() {
-  const articles = NEWS_ARTICLES.length > 0 ? NEWS_ARTICLES : NEWS_PLACEHOLDERS;
+  const newsQuery = useNewsFeed();
+  const articles = newsQuery.data?.items ?? [];
   return (
     <SiteLayout className="public-page">
       <main>
-        <PageHero eyebrow="Actualizações" title="Notícias & Novidades" description="Acompanhe as novidades da LB Gênios. As notícias serão publicadas quando houver conteúdo confirmado." />
-        <PageSection eyebrow="01 / Publicações" title="Últimas notícias">
-          <div className="news-grid news-grid--page">{articles.map((article) => <NewsCard key={article.slug} article={article} />)}</div>
+        <PageHero eyebrow="Actualizações" title="Notícias & Novidades" description="Publicações recentes da Comissão Europeia e do Eurostat sobre engenharia civil, construção, imobiliário e infraestruturas." />
+        <PageSection eyebrow="Publicações actuais" title="Últimas notícias">
+          {articles.length > 0 ? (
+            <div className="news-grid news-grid--page">{articles.map((article) => <NewsCard key={article.id} article={article} />)}</div>
+          ) : newsQuery.isLoading ? (
+            <p className="news-empty-state" role="status">A procurar publicações actuais…</p>
+          ) : (
+            <div className="news-empty-state" role="status">
+              <p>{newsQuery.isError ? "Não foi possível actualizar as notícias neste momento." : "Não foram encontradas notícias actuais dentro dos temas seleccionados."}</p>
+              {newsQuery.isError && <button type="button" className="text-link news-retry" onClick={() => void newsQuery.refetch()}>Tentar novamente</button>}
+            </div>
+          )}
+          <p className="news-page-licence">Títulos e excertos provenientes da Comissão Europeia e do Eurostat, sob <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Os excertos são encurtados para apresentação; cada ligação abre a publicação oficial.</p>
         </PageSection>
-      </main>
-    </SiteLayout>
-  );
-}
-
-export function NewsDetailPage({ slug }: { slug: string }) {
-  const article = NEWS_ARTICLES.find((item) => item.slug === slug);
-  if (!article) {
-    const placeholder = NEWS_PLACEHOLDERS.find((item) => item.slug === slug);
-    if (!placeholder) return <NotFound />;
-    return (
-      <SiteLayout className="public-page">
-        <main>
-          <PageHero eyebrow="Notícias / detalhe" title="A preencher" description="O conteúdo desta notícia ainda não foi disponibilizado." />
-          <PageSection eyebrow="Publicação" title="A preencher"><div className="info-card info-card--wide"><p>Data: A preencher.</p><p>Texto da notícia: A preencher.</p><Link className="text-link" href="/noticias">Voltar às Notícias <ArrowRight size={14} /></Link></div></PageSection>
-        </main>
-      </SiteLayout>
-    );
-  }
-  return (
-    <SiteLayout className="public-page">
-      <main>
-        <PageHero eyebrow="Notícias / detalhe" title={article.title} description={article.summary} />
-        <article className="section-padding"><div className="container news-article"><span className="news-card__date"><CalendarDays size={13} />{article.date}</span>{article.image ? <img src={article.image} alt="" /> : <div className="news-article__placeholder">A preencher</div>}<p>{article.body}</p><Link className="text-link" href="/noticias">Voltar às Notícias <ArrowRight size={14} /></Link></div></article>
       </main>
     </SiteLayout>
   );

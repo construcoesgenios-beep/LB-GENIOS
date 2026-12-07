@@ -283,22 +283,6 @@ export function AssistantPanel() {
     window.setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), 40);
   };
 
-  const summaryMessage = `Olá, gostaria de continuar o atendimento com a LB Gênios.\n\n${[
-    `Nome: ${lead.name || "Não indicado"}`,
-    `Tipo de obra: ${lead.projectType || "Não indicado"}`,
-    `Localização: ${lead.location || "Não indicada"}`,
-    mode === "quote" ? `Dimensão: ${lead.size || "Não indicada"}` : null,
-    mode === "quote" ? `Prazo: ${lead.start || "Não indicado"}` : null,
-    mode === "quote" ? `Orçamento estimado: ${lead.budget || "Não indicado"}` : null,
-    mode === "quote" ? `Estado do projecto: ${lead.plans || "Não indicado"}` : null,
-    mode === "visit" ? `Motivo da visita: ${lead.reason || "Não indicado"}` : null,
-    mode === "visit" ? `Período pretendido: ${lead.preferredDate || "Não indicado"}` : null,
-    `Contacto: ${lead.contact || "Não indicado"}`,
-    `Pedido: ${mode === "quote" ? "Pré-qualificação para orçamento" : "Pedido de visita técnica"}`,
-  ]
-    .filter(Boolean)
-    .join("\n")}`;
-
   return (
     <div className="assistant-panel">
       <div className="assistant-panel__header">
@@ -399,10 +383,7 @@ export function AssistantPanel() {
                   : "O pedido está pronto para ser encaminhado à equipa LB Gênios."}
               </p>
             </div>
-            <a className="button button--yellow button--full" href={whatsappLink(summaryMessage)} target="_blank" rel="noreferrer">
-              Continuar atendimento pelo WhatsApp
-              <ArrowUpRight size={16} />
-            </a>
+            <p className="assistant-complete__followup">Pode continuar o contacto pelo botão de WhatsApp no final desta página.</p>
             <button type="button" className="assistant-secondary" onClick={reset}>
               Iniciar outro pedido
             </button>

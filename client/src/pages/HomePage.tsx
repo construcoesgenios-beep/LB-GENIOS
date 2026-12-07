@@ -1,12 +1,12 @@
-import { useState } from "react";
-import { ArrowRight, ArrowUpRight, ChevronDown, Download, MessageCircle } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
 import { Link } from "wouter";
 import { AssistantPanel } from "./Home";
 import { SiteLayout } from "@/components/SiteChrome";
+import { formatNewsDate } from "@/lib/newsFormat";
+import { useNewsFeed } from "@/lib/useNewsFeed";
 import {
   COMPANY,
-  NEWS_ARTICLES,
-  NEWS_PLACEHOLDERS,
   PORTFOLIO,
   PROJECT_VIDEOS,
   SERVICES,
@@ -14,49 +14,20 @@ import {
   WORK_PHOTOS,
   whatsappLink,
 } from "@/lib/siteData";
+import type { NewsFeedItem } from "@shared/news";
 
-function SectionLabel({ index, children }: { index: string; children: string }) {
-  return <div className="section-label"><span>{index}</span><span>{children}</span></div>;
+function SectionLabel({ children }: { children: string }) {
+  return <div className="section-label">{children}</div>;
 }
 
-function ProjectPhotoCard({ index, work }: { index: string; work: (typeof WORKS)[number] }) {
-  return (
-    <Link className="project-photo-card" href={work.href} aria-label={`Ver projecto ${work.title}`}>
-      <img src={work.photo} alt={work.photoAlt} loading="lazy" decoding="async" />
-      <span className="project-photo-card__shade" aria-hidden="true" />
-      <span className="project-photo-card__meta">
-        <small>{index} · {work.status}</small>
-        <strong>{work.title}</strong>
-        <span>{work.location} <ArrowUpRight size={14} /></span>
-      </span>
-    </Link>
-  );
-}
-
-function NewsCard({ article }: { article: (typeof NEWS_PLACEHOLDERS)[number] }) {
-  return (
-    <article className="news-card">
-      <div className="news-card__image">
-        {article.image ? <img src={article.image} alt="" loading="lazy" /> : <span>A preencher</span>}
-      </div>
-      <div className="news-card__body">
-        <span className="news-card__date">{article.date}</span>
-        <h3>{article.title}</h3>
-        <p>{article.summary}</p>
-        <Link className="text-link" href={`/noticias/${article.slug}`}>Ler Mais <ArrowRight size={14} /></Link>
-      </div>
-    </article>
-  );
-}
-
-function ProjectVideoCard({ video, index }: { video: (typeof PROJECT_VIDEOS)[number]; index: string }) {
+function ProjectVideoCard({ video }: { video: (typeof PROJECT_VIDEOS)[number] }) {
   return (
     <article className="proof-video-card">
       <div className="proof-video-card__player">
         <video src={video.video} poster={video.poster} controls playsInline preload="none" aria-label={video.ariaLabel} />
       </div>
       <div className="proof-video-card__body">
-        <span className="proof-video-card__index">Vídeo 0{index} · {video.category}</span>
+        <span className="proof-video-card__index">{video.category}</span>
         <h3>{video.title}</h3>
         <p>{video.description}</p>
         <Link className="text-link" href={video.href}>Ver projecto <ArrowRight size={14} /></Link>
@@ -65,12 +36,61 @@ function ProjectVideoCard({ video, index }: { video: (typeof PROJECT_VIDEOS)[num
   );
 }
 
+function NewsAttribution({ article }: { article: NewsFeedItem }) {
+  return (
+    <p className="news-licence-note">
+      Fonte: <a href={article.url} target="_blank" rel="noopener noreferrer">{article.source}</a> · texto sob <a href={article.licenseUrl} target="_blank" rel="noopener noreferrer">{article.licenseName}</a>; resumo encurtado para apresentação.
+    </p>
+  );
+}
+
+function FeaturedNewsCard({ article }: { article: NewsFeedItem }) {
+  return (
+    <article className="news-feature-card">
+      <div className="news-feature-card__meta">
+        <time dateTime={article.publishedAt}>{formatNewsDate(article.publishedAt)}</time>
+        <span>{article.source}</span>
+      </div>
+      <h3>{article.title}</h3>
+      {article.summary && <p>{article.summary}</p>}
+      <NewsAttribution article={article} />
+      <a className="text-link" href={article.url} target="_blank" rel="noopener noreferrer">
+        Ler notícia na fonte original <ArrowUpRight size={15} />
+      </a>
+    </article>
+  );
+}
+
 export default function HomePage() {
   const [portfolioOpen, setPortfolioOpen] = useState(false);
-  const newsToShow = NEWS_ARTICLES.length > 0 ? NEWS_ARTICLES.slice(0, 3) : NEWS_PLACEHOLDERS;
+  const [featuredNewsId, setFeaturedNewsId] = useState<string | null>(null);
+  const newsQuery = useNewsFeed();
+  const newsItems = newsQuery.data?.items ?? [];
+
+  useEffect(() => {
+    if (newsItems.length === 0) {
+      setFeaturedNewsId(null);
+      return;
+    }
+
+    const chooseRandomArticle = (currentId?: string | null) => {
+      const alternatives = newsItems.filter((item) => item.id !== currentId);
+      const pool = alternatives.length > 0 ? alternatives : newsItems;
+      return pool[Math.floor(Math.random() * pool.length)]?.id ?? null;
+    };
+
+    setFeaturedNewsId(chooseRandomArticle());
+    const rotation = window.setInterval(() => {
+      setFeaturedNewsId((currentId) => chooseRandomArticle(currentId));
+    }, 75_000);
+
+    return () => window.clearInterval(rotation);
+  }, [newsItems]);
+
+  const featuredNews = newsItems.find((item) => item.id === featuredNewsId) ?? newsItems[0];
 
   return (
-    <SiteLayout>
+    <SiteLayout hideWhatsApp>
       <main>
         <section className="hero-section" aria-labelledby="home-title">
           <div className="hero-backdrop" aria-hidden="true">
@@ -96,13 +116,9 @@ export default function HomePage() {
                 </span>
               </h1>
               <p className="hero-lead">Construção, reabilitação e acabamentos acompanhados com responsabilidade e atenção ao detalhe.</p>
-              <div className="hero-actions">
-                <Link className="button button--yellow button--quote" href="/orcamento">Pedir Orçamento <ArrowUpRight size={16} /></Link>
-                <Link className="button button--candidate" href="/candidaturas">Candidatar-se <ArrowUpRight size={16} /></Link>
-              </div>
               <div className="hero-proof" aria-label="Informações sobre a LB Gênios">
                 <div><strong>Mais de 6 anos</strong><span>a servir o mundo</span></div>
-                <div><strong>{WORKS.length > 0 ? WORKS.length : "A preencher"}</strong><span>obras publicadas</span></div>
+                <div><strong>{WORKS.length}</strong><span>obras publicadas</span></div>
                 <div><strong>Em cada etapa</strong><span>da visita à entrega</span></div>
               </div>
             </div>
@@ -120,31 +136,26 @@ export default function HomePage() {
         <section className="brand-statement section-padding" aria-labelledby="about-summary-title">
           <div className="container brand-statement__grid">
             <div>
-              <SectionLabel index="01" children="Sobre Nós" />
+              <SectionLabel>Sobre Nós</SectionLabel>
               <p className="brand-statement__quote" id="about-summary-title">Construir com responsabilidade, clareza e atenção em cada etapa.</p>
             </div>
             <div className="brand-statement__detail">
               <span className="eyebrow">A LB Gênios</span>
               <p>Uma equipa dedicada à engenharia, construção civil, reabilitação e acabamentos. História e dados institucionais adicionais: A preencher.</p>
-              <div className="brand-statement__actions">
-                <Link className="button button--blue" href="/sobre-nos">Saber Mais <ArrowUpRight size={15} /></Link>
-                <a className="button button--blue" href={whatsappLink()} target="_blank" rel="noreferrer"><MessageCircle size={15} /> Falar no WhatsApp</a>
-              </div>
             </div>
           </div>
         </section>
 
         <section className="services-section section-padding" aria-labelledby="services-title">
           <div className="container">
-            <SectionLabel index="02" children="Serviços" />
+            <SectionLabel>Serviços</SectionLabel>
             <div className="section-heading">
               <h2 id="services-title">Soluções para cada fase da obra.</h2>
               <p>Conheça as áreas de trabalho e consulte a equipa para enquadrar o seu projecto.</p>
             </div>
             <div className="service-grid">
-              {SERVICES.map((service, index) => (
+              {SERVICES.map((service) => (
                 <Link className="service-card" key={service.slug} href={`/servicos/${service.slug}`}>
-                  <span className="service-card__number">0{index + 1}</span>
                   <div><h3>{service.title}</h3><p>{service.shortDescription}</p></div>
                   <ArrowUpRight size={17} />
                 </Link>
@@ -156,10 +167,10 @@ export default function HomePage() {
 
         <section className="works-section section-padding" aria-labelledby="works-title">
           <div className="container">
-            <SectionLabel index="03" children="Obras" />
+            <SectionLabel>Obras</SectionLabel>
             <div className="section-heading">
               <h2 id="works-title">Obras e portfólio.</h2>
-              <p>Registos reais de projectos apresentados pela LB Gênios.</p>
+              <p>Consulte o documento institucional da LB Gênios.</p>
             </div>
             <button
               type="button"
@@ -172,19 +183,9 @@ export default function HomePage() {
             </button>
             {portfolioOpen && (
               <div className="portfolio-accordion__content" id="home-portfolio-content">
-                <div className="works-grid--real">
-                  {WORKS.map((work, index) => <ProjectPhotoCard key={work.slug} index={`0${index + 1}`} work={work} />)}
-                </div>
-                <div className="portfolio-heading">
-                  <div><span className="eyebrow">Portfólio LB Gênios</span><h2>Consulte o portfólio completo.</h2></div>
-                  <a className="portfolio-download" href={PORTFOLIO.pdf} target="_blank" rel="noreferrer"><Download size={15} /> Abrir PDF</a>
-                </div>
-                <div className="portfolio-viewer" aria-label="Páginas do portfólio LB Gênios">
-                  <div className="portfolio-pages">
-                    {PORTFOLIO.pages.map((page, index) => <img key={page} src={page} alt={`Página ${index + 1} do portfólio LB Gênios`} loading="lazy" />)}
-                  </div>
-                </div>
-                <Link className="text-link portfolio-all-works" href="/obras">Ver todas as obras <ArrowRight size={14} /></Link>
+                <object className="portfolio-pdf" data={PORTFOLIO.pdf} type="application/pdf" aria-label="Portfólio PDF da LB Gênios">
+                  <a href={PORTFOLIO.pdf} target="_blank" rel="noopener noreferrer">Abrir o PDF do portfólio LB Gênios</a>
+                </object>
               </div>
             )}
           </div>
@@ -192,13 +193,13 @@ export default function HomePage() {
 
         <section className="proof-video-section section-padding" aria-labelledby="proof-video-title">
           <div className="container">
-            <SectionLabel index="04" children="Prova em vídeo" />
+            <SectionLabel>Prova social</SectionLabel>
             <div className="section-heading">
               <h2 id="proof-video-title">Veja as obras em movimento.</h2>
               <p>Registos reais de projectos da LB Gênios, apresentados pela equipa.</p>
             </div>
             <div className="proof-video-grid">
-              {PROJECT_VIDEOS.map((video, index) => <ProjectVideoCard key={video.title} video={video} index={`${index + 1}`} />)}
+              {PROJECT_VIDEOS.map((video) => <ProjectVideoCard key={video.title} video={video} />)}
             </div>
           </div>
         </section>
@@ -206,18 +207,18 @@ export default function HomePage() {
         <section className="process-section section-padding" aria-labelledby="process-title">
           <div className="container process-grid">
             <div>
-              <SectionLabel index="05" children="Como Trabalhamos" />
+              <SectionLabel>Como Trabalhamos</SectionLabel>
               <h2 id="process-title">Um processo claro, do primeiro contacto à entrega.</h2>
               <p className="process-intro">Cada projecto tem necessidades próprias. As etapas e o âmbito são alinhados com o cliente antes do início dos trabalhos.</p>
             </div>
             <div className="process-list">
               {[
-                ["01", "Visita / Orçamento", "Levantamento das necessidades e preparação do pedido."],
-                ["02", "Projecto", "Definição do âmbito e dos elementos necessários. Detalhes: A preencher."],
-                ["03", "Execução", "Realização dos trabalhos e acompanhamento das etapas acordadas."],
-                ["04", "Entrega", "Verificação final e entrega do trabalho acordado."],
-              ].map(([number, title, description]) => (
-                <div className="process-item" key={number}><span>{number}</span><div><h3>{title}</h3><p>{description}</p></div></div>
+                ["Visita / Orçamento", "Levantamento das necessidades e preparação do pedido."],
+                ["Projecto", "Definição do âmbito e dos elementos necessários. Detalhes: A preencher."],
+                ["Execução", "Realização dos trabalhos e acompanhamento das etapas acordadas."],
+                ["Entrega", "Verificação final e entrega do trabalho acordado."],
+              ].map(([title, description]) => (
+                <div className="process-item" key={title}><div><h3>{title}</h3><p>{description}</p></div></div>
               ))}
             </div>
           </div>
@@ -225,34 +226,38 @@ export default function HomePage() {
 
         <section className="testimonials-section section-padding" aria-labelledby="testimonials-title">
           <div className="container">
-            <SectionLabel index="06" children="Testemunhos" />
-            <div className="section-heading"><h2 id="testimonials-title">A experiência dos nossos clientes.</h2><p>Testemunhos por inserir quando forem disponibilizados e aprovados.</p></div>
-            <div className="testimonials-grid testimonials-grid--slots">
-              {[1, 2, 3].map((slot) => (
-                <article className="testimonial-card testimonial-card--empty" key={slot}>
-                  <span className="testimonial-slot">Testemunho 0{slot}</span>
-                  <p>A preencher</p>
-                  <span className="testimonial-author">A preencher</span>
-                </article>
-              ))}
+            <SectionLabel>Testemunhos</SectionLabel>
+            <div className="section-heading testimonials-heading">
+              <h2 id="testimonials-title">A experiência dos nossos clientes.</h2>
+              <p>Testemunhos por inserir quando forem disponibilizados e aprovados.</p>
             </div>
           </div>
         </section>
 
         <section className="news-section section-padding" aria-labelledby="news-title">
           <div className="container">
-            <SectionLabel index="07" children="Notícias" />
-            <div className="section-heading"><h2 id="news-title">Notícias &amp; Novidades</h2><p>Actualizações da empresa e dos projectos. Conteúdo editorial: A preencher.</p></div>
-            <div className="news-grid">
-              {newsToShow.map((article) => <NewsCard key={article.slug} article={article} />)}
+            <SectionLabel>Notícias actuais</SectionLabel>
+            <div className="section-heading">
+              <h2 id="news-title">Notícias &amp; Novidades</h2>
+              <p>Actualizações da Comissão Europeia e do Eurostat sobre construção, engenharia civil, imobiliário e infraestruturas.</p>
             </div>
-            <div className="news-all-wrap"><Link className="button button--yellow" href="/noticias">Ver Todas as Notícias <ArrowRight size={15} /></Link></div>
+            {featuredNews ? (
+              <FeaturedNewsCard article={featuredNews} />
+            ) : newsQuery.isLoading ? (
+              <p className="news-empty-state" role="status">A procurar notícias actuais nas fontes disponíveis…</p>
+            ) : (
+              <div className="news-empty-state" role="status">
+                <p>{newsQuery.isError ? "Não foi possível actualizar as notícias neste momento." : "Não foram encontradas notícias actuais dentro dos temas seleccionados."}</p>
+                {newsQuery.isError && <button type="button" className="text-link news-retry" onClick={() => void newsQuery.refetch()}>Tentar novamente</button>}
+              </div>
+            )}
+            <Link className="news-discover-link" href="/noticias">Ver todas as novidades atuais sobre o mercado de engenharia civil, imobiliário, infraestruturas mundiais →</Link>
           </div>
         </section>
 
         <section className="assistant-section section-padding" id="contactos" aria-labelledby="contact-home-title">
           <div className="container">
-            <SectionLabel index="08" children="Contacto" />
+            <SectionLabel>Contacto</SectionLabel>
             <div className="assistant-grid contact-home-grid">
               <div className="assistant-intro">
                 <h2 id="contact-home-title">Vamos falar da sua obra?</h2>
@@ -263,11 +268,13 @@ export default function HomePage() {
                 </div>
                 <div className="contact-actions">
                   <Link className="button button--yellow" href="/orcamento">Pedir Orçamento <ArrowUpRight size={15} /></Link>
-                  <a className="button button--outline" href={whatsappLink()} target="_blank" rel="noreferrer"><MessageCircle size={15} /> WhatsApp</a>
                 </div>
               </div>
               <AssistantPanel />
             </div>
+            <a className="button button--yellow home-whatsapp-final" href={whatsappLink()} target="_blank" rel="noopener noreferrer">
+              Falar no WhatsApp <ArrowUpRight size={15} />
+            </a>
           </div>
         </section>
       </main>

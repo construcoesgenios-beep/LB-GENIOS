@@ -10,7 +10,6 @@ import HomePage from "./pages/HomePage";
 import {
   AboutPage,
   ContactsPage,
-  NewsDetailPage,
   NewsPage,
   QuotePage,
   ServiceDetailPage,
@@ -30,7 +29,6 @@ function Router() {
       <Route path="/obras/moradia-t4-camama" component={VillaT4Project} />
       <Route path="/obras" component={WorksPage} />
       <Route path="/noticias" component={NewsPage} />
-      <Route path="/noticias/:slug">{(params) => <NewsDetailPage slug={params.slug} />}</Route>
       <Route path="/orcamento" component={QuotePage} />
       <Route path="/contactos" component={ContactsPage} />
       <Route path="/candidaturas" component={CandidaturasPage} />

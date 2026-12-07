@@ -8,7 +8,7 @@ const navigation = [
   { label: "Sobre Nós", href: "/sobre-nos" },
   { label: "Serviços", href: "/servicos" },
   { label: "Obras", href: "/obras" },
-  { label: "Candidaturas", href: "/candidaturas" },
+  { label: "Candidatar-se", href: "/candidaturas" },
   { label: "Notícias", href: "/noticias" },
   { label: "Orçamento", href: "/orcamento", cta: true },
   { label: "Contactos", href: "/contactos" },
@@ -18,12 +18,11 @@ function BrandMark({ small = false }: { small?: boolean }) {
   return (
     <span className={`brand-mark ${small ? "brand-mark--small" : ""}`}>
       <img src={COMPANY.logoUrl} alt="" />
-      <span>{COMPANY.name}</span>
     </span>
   );
 }
 
-export function SiteHeader() {
+export function SiteHeader({ hideWhatsApp = false }: { hideWhatsApp?: boolean }) {
   const [location] = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -34,7 +33,7 @@ export function SiteHeader() {
           <span>{COMPANY.name} · Engenharia e construção civil</span>
           <div className="topline__contacts">
             <a href={`mailto:${COMPANY.email}`}><Mail size={14} />{COMPANY.email}</a>
-            <a href={whatsappLink()} target="_blank" rel="noreferrer"><MessageCircle size={14} />{COMPANY.whatsappLabel}</a>
+            {!hideWhatsApp && <a href={whatsappLink()} target="_blank" rel="noreferrer"><MessageCircle size={14} />{COMPANY.whatsappLabel}</a>}
           </div>
         </div>
       </div>
@@ -77,7 +76,7 @@ export function SiteHeader() {
   );
 }
 
-export function SiteFooter() {
+export function SiteFooter({ hideWhatsApp = false }: { hideWhatsApp?: boolean }) {
   return (
     <footer className="site-footer">
       <div className="container footer-grid">
@@ -89,7 +88,7 @@ export function SiteFooter() {
         </div>
         <div className="footer-column">
           <span className="footer-label">Contactar</span>
-          <a href={whatsappLink()} target="_blank" rel="noreferrer"><MessageCircle size={15} />{COMPANY.whatsappLabel}</a>
+          {!hideWhatsApp && <a href={whatsappLink()} target="_blank" rel="noreferrer"><MessageCircle size={15} />{COMPANY.whatsappLabel}</a>}
           <a href={`mailto:${COMPANY.email}`}><Mail size={15} />{COMPANY.email}</a>
           <span className="footer-muted">{COMPANY.location}</span>
         </div>
@@ -106,12 +105,12 @@ export function SiteFooter() {
   );
 }
 
-export function SiteLayout({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function SiteLayout({ children, className = "", hideWhatsApp = false }: { children: ReactNode; className?: string; hideWhatsApp?: boolean }) {
   return (
     <div className={`site-shell ${className}`.trim()}>
-      <SiteHeader />
+      <SiteHeader hideWhatsApp={hideWhatsApp} />
       {children}
-      <SiteFooter />
+      <SiteFooter hideWhatsApp={hideWhatsApp} />
     </div>
   );
 }
