@@ -7,15 +7,6 @@ const CHURCH_IMAGE_URL = "/manus-storage/igreja-palanca-thumb.webp";
 const VILLA_IMAGE_URL = "/manus-storage/moradia-t4-camama-thumb.webp";
 const WHATSAPP_NUMBER = "244933165367";
 const WHATSAPP_LABEL = "WhatsApp · +244 933 165 367";
-const PORTFOLIO_URL = "/manus-storage/portfolio-lb-genios-construcao_3ec94ee5.pdf";
-const PORTFOLIO_PAGES = [
-  "/manus-storage/page-1_93269d44.png",
-  "/manus-storage/page-2_5dfb4add.png",
-  "/manus-storage/page-3_c2df552f.png",
-  "/manus-storage/page-4_22229d1e.png",
-  "/manus-storage/page-5_5fddd775.png",
-];
-
 const whatsappLink = (message = "Olá, gostaria de falar com a LB Gênios.") =>
   `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 
@@ -424,7 +415,7 @@ export default function Home() {
             <a href="#empresa" onClick={() => setMobileMenu(false)}>A empresa</a>
             <a href="#servicos" onClick={() => setMobileMenu(false)}>Serviços</a>
             <a href="#obras" onClick={() => setMobileMenu(false)}>Obras</a>
-            <a href="#portfolio" onClick={() => setMobileMenu(false)}>Portfólio PDF</a>
+            <a href="#portfolio" onClick={() => setMobileMenu(false)}>Portfólio</a>
             <a href="#processo" onClick={() => setMobileMenu(false)}>Processo</a>
             <a className="nav-contact" href={whatsappLink()} target="_blank" rel="noreferrer" onClick={() => setMobileMenu(false)}>
               Falar no WhatsApp <ArrowUpRight size={15} />
@@ -584,12 +575,7 @@ export default function Home() {
                 <span className="eyebrow">Apresentação institucional</span>
                 <h2>Portfólio LB Gênios.</h2>
               </div>
-              <a className="portfolio-download" href={PORTFOLIO_URL} download="Portfolio_LB_Genios_Construcao.pdf">Descarregar PDF <ArrowUpRight size={15} /></a>
-            </div>
-            <div className="portfolio-viewer">
-              <div className="portfolio-pages" aria-label="Páginas do portfólio institucional da LB Gênios">
-                {PORTFOLIO_PAGES.map((page, index) => <img key={page} src={page} alt={`Página ${index + 1} do portfólio institucional LB Gênios`} loading="lazy" decoding="async" />)}
-              </div>
+              <a className="portfolio-view-link" href="/portfolio" target="_blank" rel="noopener noreferrer">Ver Portfólio <ArrowUpRight size={15} /></a>
             </div>
           </div>
         </section>
@@ -612,7 +598,7 @@ export default function Home() {
             <a href="#empresa">A empresa</a>
             <a href="#servicos">Serviços</a>
             <a href="#obras">Obras</a>
-            <a href="#portfolio">Portfólio PDF</a>
+            <a href="#portfolio">Portfólio</a>
           </div>
         </div>
         <div className="container footer-bottom">

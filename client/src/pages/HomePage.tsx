@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Link } from "wouter";
 import { AssistantPanel } from "./Home";
 import { SiteLayout } from "@/components/SiteChrome";
@@ -8,7 +8,6 @@ import { chooseFeaturedNews } from "@/lib/newsRotation";
 import { useNewsFeed } from "@/lib/useNewsFeed";
 import {
   COMPANY,
-  PORTFOLIO,
   PROJECT_VIDEOS,
   SERVICES,
   WORK_PHOTOS,
@@ -111,7 +110,6 @@ function ConstructionIllustration() {
 }
 
 export default function HomePage() {
-  const [portfolioOpen, setPortfolioOpen] = useState(false);
   const [featuredNewsId, setFeaturedNewsId] = useState<string | null>(null);
   const newsQuery = useNewsFeed();
   const newsItems = newsQuery.data?.items ?? [];
@@ -235,22 +233,9 @@ export default function HomePage() {
               <h2 id="works-title">Obras e portfólio.</h2>
               <p>Consulte o documento institucional da LB Gênios.</p>
             </div>
-            <button
-              type="button"
-              className="portfolio-toggle"
-              aria-expanded={portfolioOpen}
-              aria-controls="home-portfolio-content"
-              onClick={() => setPortfolioOpen((open) => !open)}
-            >
-              <span>Ver Portfólio</span><ChevronDown size={19} aria-hidden="true" />
-            </button>
-            {portfolioOpen && (
-              <div className="portfolio-accordion__content" id="home-portfolio-content">
-                <object className="portfolio-pdf" data={PORTFOLIO.pdf} type="application/pdf" aria-label="Portfólio PDF da LB Gênios">
-                  <a href={PORTFOLIO.pdf} target="_blank" rel="noopener noreferrer">Abrir o PDF do portfólio LB Gênios</a>
-                </object>
-              </div>
-            )}
+            <a className="portfolio-toggle" href="/portfolio" target="_blank" rel="noopener noreferrer">
+              <span>Ver Portfólio</span><ArrowUpRight size={19} aria-hidden="true" />
+            </a>
           </div>
         </section>
 

@@ -141,12 +141,5 @@ export const PROJECT_VIDEOS: ProjectVideo[] = [
 ];
 
 export const PORTFOLIO = {
-  pdf: "/manus-storage/portfolio-lb-genios-construcao_3ec94ee5.pdf",
-  pages: [
-    "/manus-storage/page-1_93269d44.png",
-    "/manus-storage/page-2_5dfb4add.png",
-    "/manus-storage/page-3_c2df552f.png",
-    "/manus-storage/page-4_22229d1e.png",
-    "/manus-storage/page-5_5fddd775.png",
-  ],
+  pdf: "/manus-storage/Portfolio_LB_Genios_Construcoes.pdf",
 };

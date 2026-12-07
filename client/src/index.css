@@ -221,8 +221,8 @@ img, video { max-width: 100%; }
 .portfolio-section { background: var(--black); color: var(--white); }
 .portfolio-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
 .portfolio-heading h2 { margin: 8px 0 0; color: var(--white); font-size: clamp(27px, 3.2vw, 36px); line-height: 1.05; letter-spacing: -.04em; }
-.portfolio-download { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 12px; border: 1px solid rgba(255,255,255,.6); color: var(--white); font-size: 11px; font-weight: 800; }
-.portfolio-download:hover { border-color: var(--yellow); background: var(--yellow); color: var(--black); }
+.portfolio-view-link { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 12px; border: 1px solid rgba(255,255,255,.6); color: var(--white); font-size: 11px; font-weight: 800; }
+.portfolio-view-link:hover { border-color: var(--yellow); background: var(--yellow); color: var(--black); }
 .portfolio-viewer { height: 500px; overflow: hidden; border: 1px solid rgba(255,255,255,.35); background: var(--white); }
 .portfolio-pages { display: grid; gap: 14px; height: 100%; overflow-y: auto; padding: 15px; background: var(--white); }
 .portfolio-pages img { display: block; width: min(100%, 800px); height: auto; margin: 0 auto; border: 1px solid var(--line); }
@@ -901,4 +901,14 @@ img, video { max-width: 100%; }
 @media (max-width: 640px) {
   .brand-statement.section-padding { padding-bottom: 18px; }
   .brand-statement + .proof-video-section.section-padding { padding-top: 18px; }
+}
+
+.portfolio-reader { width: 100%; min-height: 100vh; min-height: 100dvh; overflow: auto; padding: 14px 0; background: #101010; color: var(--white); overscroll-behavior: contain; }
+.portfolio-reader__page { width: min(100%, 1120px); margin: 0 auto 14px; padding: 10px; background: var(--white); }
+.portfolio-reader__page canvas { display: block; max-width: 100%; height: auto; margin: 0 auto; background: var(--white); }
+.portfolio-reader__status { min-height: calc(100vh - 28px); min-height: calc(100dvh - 28px); display: grid; place-items: center; margin: 0; padding: 24px; color: var(--yellow); font-size: 13px; text-align: center; }
+@media (max-width: 640px) {
+  .portfolio-reader { padding: 6px 0; }
+  .portfolio-reader__page { margin-bottom: 6px; padding: 4px; }
+  .portfolio-reader__status { min-height: calc(100dvh - 12px); }
 }

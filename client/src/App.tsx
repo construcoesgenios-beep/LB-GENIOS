@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
@@ -18,6 +19,8 @@ import {
 } from "./pages/SitePages";
 import VillaT4Project from "./pages/VillaT4Project";
 
+const PortfolioViewerPage = lazy(() => import("./pages/PortfolioViewerPage"));
+
 function Router() {
   return (
     <Switch>
@@ -32,6 +35,13 @@ function Router() {
       <Route path="/orcamento" component={QuotePage} />
       <Route path="/contactos" component={ContactsPage} />
       <Route path="/candidaturas" component={CandidaturasPage} />
+      <Route path="/portfolio">
+        {() => (
+          <Suspense fallback={<main className="portfolio-reader"><p className="portfolio-reader__status" role="status">A preparar a visualização…</p></main>}>
+            <PortfolioViewerPage />
+          </Suspense>
+        )}
+      </Route>
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
     </Switch>
