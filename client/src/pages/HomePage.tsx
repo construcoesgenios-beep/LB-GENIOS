@@ -166,8 +166,8 @@ export default function HomePage() {
               </h1>
               <p className="hero-lead">Construção, reabilitação e acabamentos acompanhados com responsabilidade e atenção ao detalhe.</p>
               <div className="hero-proof hero-proof--single" aria-label="Mais de seis anos a servir o mundo">
-                <div><strong>6+ ANOS</strong><span>- a servir o mundo</span></div>
-                <p>Qualidade que se vê, em cada detalhe da sua obra.</p>
+                <div><strong>6+ ANOS a servir o mundo</strong></div>
+                <p>Viva a qualidade agora.</p>
               </div>
             </div>
             <div className="hero-visual">

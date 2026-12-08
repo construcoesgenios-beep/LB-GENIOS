@@ -1,6 +1,14 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+@font-face {
+  font-family: "Allura";
+  src: url("/fonts/Allura-Regular-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 :root {
   --black: #0a0a0a;
   --yellow: #FFC000;
@@ -15,7 +23,7 @@
   --muted: rgba(0, 0, 0, .66);
   --font-sans: Arial, Helvetica, sans-serif;
   --font-display: Arial, Helvetica, sans-serif;
-  --font-signature: Arial, Helvetica, sans-serif;
+  --font-signature: "Allura", cursive;
   --ease-out: cubic-bezier(.23, 1, .32, 1);
 }
 
@@ -251,7 +259,7 @@ img, video { max-width: 100%; }
 .portfolio-pages img { display: block; width: min(100%, 800px); height: auto; margin: 0 auto; border: 1px solid var(--line); }
 .site-footer { background: var(--black); color: var(--white); padding-top: 44px; }
 .footer-grid { display: grid; grid-template-columns: 1.25fr .75fr .75fr; gap: 35px; padding-bottom: 40px; }
-.footer-signature { margin: 10px 0 0; color: var(--yellow); font-size: 12px; font-weight: 700; }
+.footer-signature { margin: 10px 0 0; color: var(--yellow); font-family: var(--font-signature); font-size: 19px; font-style: normal; font-weight: 400; line-height: 1.15; transform: skewX(-5deg); }
 .footer-column { display: grid; align-content: start; gap: 8px; font-size: 11px; }
 .footer-label { margin-bottom: 3px; color: var(--yellow); font-size: 9px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .footer-column a { display: inline-flex; align-items: center; gap: 7px; width: fit-content; color: rgba(255,255,255,.84); }
@@ -917,14 +925,13 @@ img, video { max-width: 100%; }
   border: 0;
   text-align: center;
 }
-.hero-proof--single > div strong { color: var(--yellow); font-size: 18px; line-height: 1.1; letter-spacing: .035em; }
-.hero-proof--single > div span { color: var(--white); font-size: 12px; font-weight: 700; }
-.hero-proof--single > p { margin: 0; color: rgba(255,255,255,.88); font-size: 12px; line-height: 1.45; }
+.hero-proof.hero-proof--single > div strong { color: var(--yellow); font-size: 21px; line-height: 1.1; letter-spacing: .01em; font-weight: 700; }
+.hero-proof--single > p { margin: 0; color: var(--yellow); font-family: var(--font-signature); font-size: 27px; font-style: normal; font-weight: 400; line-height: 1.1; transform: skewX(-5deg); }
+.footer-signature, .hero-proof--single > p { font-family: var(--font-signature); font-style: normal; font-weight: 400; }
 @media (max-width: 640px) {
   .hero-proof--single { width: 100%; max-width: none; gap: 6px; margin-top: 17px; padding: 13px 10px; }
-  .hero-proof--single > div strong { font-size: 16px; }
-  .hero-proof--single > div span { font-size: 11px; }
-  .hero-proof--single > p { font-size: 11px; }
+  .hero-proof.hero-proof--single > div strong { font-size: 18px; }
+  .hero-proof--single > p { font-size: 24px; }
 }
 
 .brand-statement.section-padding { padding-bottom: 32px; }
