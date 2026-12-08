@@ -911,10 +911,9 @@ img, video { max-width: 100%; }
   justify-items: center;
   gap: 7px;
   margin: 20px auto 0;
-  padding: 15px 18px;
-  border: 1px solid rgba(255,192,0,.62);
-  border-left: 3px solid var(--yellow);
-  background: #050505;
+  padding: 0;
+  border: 0;
+  background: transparent;
   text-align: center;
 }
 .hero-proof--single > div {
@@ -928,12 +927,12 @@ img, video { max-width: 100%; }
   border: 0;
   text-align: center;
 }
-.hero-proof.hero-proof--single > div strong { color: var(--yellow); font-size: 21px; line-height: 1.1; letter-spacing: .01em; font-weight: 700; }
+.hero-proof.hero-proof--single > div strong { color: var(--white); font-size: 14px; line-height: 1.2; letter-spacing: .01em; font-weight: 500; }
 .hero-proof--single > p { margin: 0; color: var(--yellow); font-family: var(--font-signature); font-size: 27px; font-style: normal; font-weight: 400; line-height: 1.1; transform: skewX(-5deg); }
 .footer-signature, .hero-proof--single > p { font-family: var(--font-signature); font-style: normal; font-weight: 400; }
 @media (max-width: 640px) {
-  .hero-proof--single { width: 100%; max-width: none; gap: 6px; margin-top: 17px; padding: 13px 10px; }
-  .hero-proof.hero-proof--single > div strong { font-size: 18px; }
+  .hero-proof--single { width: 100%; max-width: none; gap: 6px; margin-top: 17px; padding: 0; }
+  .hero-proof.hero-proof--single > div strong { font-size: 12px; }
   .hero-proof--single > p { font-size: 24px; }
 }
 
@@ -944,7 +943,7 @@ img, video { max-width: 100%; }
   .brand-statement + .proof-video-section.section-padding { padding-top: 18px; }
 }
 
-.portfolio-reader { width: 100%; min-height: 100vh; min-height: 100dvh; overflow: auto; padding: 0 0 14px; background: #101010; color: var(--white); overscroll-behavior: contain; }
+.portfolio-reader { width: 100%; overflow: visible; padding: 0 0 14px; background: #101010; color: var(--white); touch-action: pan-y; }
 .portfolio-reader__toolbar { position: sticky; z-index: 10; top: 0; min-height: 52px; display: flex; align-items: center; padding: 4px max(16px, calc((100% - 1120px) / 2)); border-bottom: 1px solid rgba(255,255,255,.16); background: #101010; }
 .portfolio-reader__page { width: min(100%, 1120px); margin: 0 auto 14px; padding: 10px; background: var(--white); }
 .portfolio-reader__page canvas { display: block; max-width: 100%; height: auto; margin: 0 auto; background: var(--white); }

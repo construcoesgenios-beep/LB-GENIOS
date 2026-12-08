@@ -185,7 +185,7 @@ export default function HomePage() {
           <div className="container brand-statement__grid">
             <div className="brand-statement__copy">
               <SectionLabel>SOBRE NÓS</SectionLabel>
-              <p className="brand-statement__quote" id="about-summary-title">Construir com responsabilidade, clareza e atenção em cada etapa.</p>
+              <p className="brand-statement__quote" id="about-summary-title">Construímos com responsabilidade, clareza e atenção em cada etapa.</p>
               <div className="brand-statement__detail">
                 <span className="eyebrow">A LB GÊNIOS</span>
                 <p>Uma equipa dedicada à engenharia, construção civil, reabilitação e acabamentos.</p>
