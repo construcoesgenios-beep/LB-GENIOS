@@ -1,8 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { ArrowRight, Building2, Check, ChevronRight, FileText, HardHat, Mail, MessageCircle, Ruler, Upload } from "lucide-react";
+import { ArrowRight, Building2, Check, ChevronRight, FileText, HardHat, Mail, Ruler, Upload } from "lucide-react";
 import { Link } from "wouter";
 import { SiteLayout } from "@/components/SiteChrome";
-import { whatsappLink } from "@/lib/siteData";
 
 type AreaId = "obra" | "tecnica" | "escritorio";
 
@@ -144,7 +143,7 @@ export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | 
   };
 
   return (
-    <SiteLayout className={view === "cover" ? "applications-page applications-page--cover" : "applications-page"} hideFooter={view === "cover"}>
+    <SiteLayout className={view === "cover" ? "applications-page applications-page--cover" : "applications-page"} hideWhatsApp hideFooter>
       <main className={view === "cover" ? "application-cover-only" : undefined}>
         {view === "cover" ? (
           <section className="application-hero" aria-labelledby="candidaturas-title">
@@ -350,8 +349,11 @@ export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | 
             )}
 
             <div className="application-contact-card">
-              <div><span className="application-kicker">Dúvidas sobre a candidatura?</span><h2>Fale directamente com a equipa.</h2><p>A candidatura por email só fica concluída depois de confirmar o envio na sua aplicação de correio.</p></div>
-              <a className="button application-button application-button--outline" href={whatsappLink("Olá, gostaria de esclarecer uma dúvida sobre candidaturas na LB Gênios.")} target="_blank" rel="noreferrer"><MessageCircle size={16} /> WhatsApp</a>
+              <div>
+                <span className="application-kicker">Dúvidas sobre a candidatura?</span>
+                <p>Se tiver dúvidas sobre a sua candidatura, escreva para:<br /><a href="mailto:apoio@lbgenios.online">apoio@lbgenios.online</a></p>
+              </div>
+              <a className="button application-button" href="mailto:apoio@lbgenios.online"><Mail size={16} /> apoio@lbgenios.online</a>
             </div>
           </div>
           </section>
