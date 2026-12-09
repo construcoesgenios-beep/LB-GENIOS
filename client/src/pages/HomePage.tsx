@@ -164,7 +164,6 @@ export default function HomePage() {
                   <span className="hero-title__word" style={{ animationDelay: "720ms" }}>obra.</span>
                 </span>
               </h1>
-              <p className="hero-lead">Construção, reabilitação e acabamentos acompanhados com responsabilidade e atenção ao detalhe.</p>
               <div className="hero-proof hero-proof--single" aria-label="Mais de seis anos a servir o mundo">
                 <div><strong>6+ ANOS a servir o mundo</strong></div>
                 <p>Viva a qualidade agora.</p>
