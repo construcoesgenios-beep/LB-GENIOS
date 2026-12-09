@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getPublicCandidatureConfig, lookupCandidature, submitCandidature } from "./candidaturas";
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { invokeLLM } from "./_core/llm";
@@ -27,6 +28,26 @@ const leadSchema = z.object({
   preferredDate: z.string().max(500).optional(),
   summary: z.string().max(6000).optional(),
 });
+
+const candidatureSchema = z.object({
+  nome: z.string().trim().min(2).max(150),
+  email: z.string().trim().email().max(254),
+  telefone: z.string().trim().min(6).max(40),
+  area: z.string().trim().min(2).max(160),
+  mensagem: z.string().trim().min(1).max(5000),
+  fotoDataUrl: z.string().max(2_900_000),
+  captchaToken: z.string().min(1).max(4096),
+});
+
+const candidatureLookupSchema = z.object({
+  email: z.string().trim().email().max(254),
+  code: z.string().trim().toUpperCase().regex(/^LB-[A-F0-9]{20}$/),
+  captchaToken: z.string().min(1).max(4096),
+});
+
+function getClientIp(req: { ip?: string }): string | undefined {
+  return req.ip;
+}
 
 export const appRouter = router({
   system: systemRouter,
@@ -74,6 +95,11 @@ export const appRouter = router({
       const result = await createLeadSubmission(input);
       return { success: true, saved: result.saved };
     }),
+  }),
+  candidaturas: router({
+    publicConfig: publicProcedure.query(() => getPublicCandidatureConfig()),
+    submit: publicProcedure.input(candidatureSchema).mutation(({ ctx, input }) => submitCandidature(input, getClientIp(ctx.req))),
+    lookup: publicProcedure.input(candidatureLookupSchema).mutation(({ ctx, input }) => lookupCandidature(input, getClientIp(ctx.req))),
   }),
   news: router({
     feed: publicProcedure.query(async ({ ctx }) => {

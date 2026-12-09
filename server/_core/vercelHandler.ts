@@ -1,5 +1,9 @@
 import { app } from "./app";
 
+export const config = {
+  api: { bodyParser: { sizeLimit: "4mb" } },
+};
+
 export default function handler(req: any, res: any) {
   const route = req.query?.path;
   const procedurePath = Array.isArray(route)

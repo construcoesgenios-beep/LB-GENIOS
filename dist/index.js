@@ -125,7 +125,8 @@ function vitePluginManusDebugCollector() {
     }
   };
 }
-var plugins = [react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime(), vitePluginManusDebugCollector()];
+var manusRuntime = { ...vitePluginManusRuntime(), apply: "serve" };
+var plugins = [react(), tailwindcss(), jsxLocPlugin(), manusRuntime, vitePluginManusDebugCollector()];
 var vite_config_default = defineConfig({
   plugins,
   resolve: {
@@ -715,6 +716,304 @@ function registerStorageProxy(app2) {
 // server/routers.ts
 import { z as z2 } from "zod";
 
+// server/candidaturas.ts
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { TRPCError } from "@trpc/server";
+var PHOTO_BUCKET = "candidaturas-private";
+var PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+var TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+var RESEND_EMAILS_URL = "https://api.resend.com/emails";
+var LOOKUP_LIMIT = 8;
+var LOOKUP_WINDOW_MS = 15 * 60 * 1e3;
+var SUBMISSION_LIMIT = 5;
+var SUBMISSION_WINDOW_MS = 60 * 60 * 1e3;
+var attemptBuckets = /* @__PURE__ */ new Map();
+function failUnavailable() {
+  throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "O servi\xE7o de candidaturas est\xE1 temporariamente indispon\xEDvel." });
+}
+function getSupabaseConfig() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/, "");
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  if (!url || !/^https:\/\//i.test(url) || !key) failUnavailable();
+  return { url, key };
+}
+function getTurnstileSiteKey() {
+  return process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || process.env.TURNSTILE_SITE_KEY || null;
+}
+function getPublicCandidatureConfig() {
+  const siteKey = getTurnstileSiteKey();
+  const commonConfigAvailable = Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL && (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY) && siteKey && process.env.TURNSTILE_SECRET_KEY
+  );
+  return {
+    submitAvailable: commonConfigAvailable && Boolean(process.env.RESEND_API_KEY),
+    lookupAvailable: commonConfigAvailable,
+    captchaSiteKey: commonConfigAvailable ? siteKey : null
+  };
+}
+function generateTrackingCode() {
+  return `LB-${randomBytes(10).toString("hex").toUpperCase()}`;
+}
+function hashTrackingCode(code) {
+  return createHash("sha256").update(code.trim().toUpperCase(), "utf8").digest("hex");
+}
+function codeMatchesHash(code, expectedHash) {
+  const actual = Buffer.from(hashTrackingCode(code), "hex");
+  let expected;
+  try {
+    expected = Buffer.from(expectedHash, "hex");
+  } catch {
+    return false;
+  }
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+function parsePhotoDataUrl(dataUrl) {
+  const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
+  if (!match) throw new TRPCError({ code: "BAD_REQUEST", message: "Envie uma fotografia JPG, PNG ou WebP v\xE1lida." });
+  const mimeType = match[1];
+  const bytes = Buffer.from(match[2], "base64");
+  if (!bytes.length || bytes.length > PHOTO_MAX_BYTES) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "A fotografia tem de ter, no m\xE1ximo, 2 MB." });
+  }
+  const isJpeg = bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
+  const isPng = bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  const isWebp = bytes.length >= 12 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP";
+  const matchesMime = mimeType === "image/jpeg" && isJpeg || mimeType === "image/png" && isPng || mimeType === "image/webp" && isWebp;
+  if (!matchesMime) throw new TRPCError({ code: "BAD_REQUEST", message: "O conte\xFAdo do ficheiro n\xE3o corresponde a uma fotografia JPG, PNG ou WebP." });
+  return { bytes, mimeType, extension: mimeType === "image/jpeg" ? "jpg" : mimeType === "image/png" ? "png" : "webp" };
+}
+function incrementRateLimit(key, limit, windowMs) {
+  const now = Date.now();
+  const current = attemptBuckets.get(key);
+  if (!current || current.expiresAt <= now) {
+    attemptBuckets.set(key, { count: 1, expiresAt: now + windowMs });
+    return;
+  }
+  if (current.count >= limit) {
+    throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Foram feitas demasiadas tentativas. Aguarde alguns minutos e tente novamente." });
+  }
+  current.count += 1;
+}
+function ipKey(ip) {
+  return createHash("sha256").update(ip?.slice(0, 128) || "unknown", "utf8").digest("hex");
+}
+async function verifyTurnstile(token, ip, action) {
+  const secret = process.env.TURNSTILE_SECRET_KEY;
+  if (!secret) failUnavailable();
+  try {
+    const form = new URLSearchParams({ secret, response: token });
+    if (ip) form.set("remoteip", ip);
+    const response = await fetch(TURNSTILE_VERIFY_URL, { method: "POST", body: form });
+    if (!response.ok) throw new Error("Turnstile verification unavailable");
+    const result = await response.json();
+    if (result.success !== true || result.action !== action) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "A verifica\xE7\xE3o anti-rob\xF4 falhou. Volte a verific\xE1-la e tente novamente." });
+    }
+  } catch (error) {
+    if (error instanceof TRPCError) throw error;
+    throw new TRPCError({ code: "BAD_REQUEST", message: "N\xE3o foi poss\xEDvel confirmar a verifica\xE7\xE3o anti-rob\xF4. Tente novamente." });
+  }
+}
+function supabaseHeaders(config, extra = {}) {
+  return {
+    apikey: config.key,
+    Authorization: `Bearer ${config.key}`,
+    ...extra
+  };
+}
+function encodedStoragePath(path4) {
+  return path4.split("/").map(encodeURIComponent).join("/");
+}
+async function uploadPrivatePhoto(config, photo, objectPath) {
+  const body = new ArrayBuffer(photo.bytes.byteLength);
+  new Uint8Array(body).set(photo.bytes);
+  const response = await fetch(`${config.url}/storage/v1/object/${PHOTO_BUCKET}/${encodedStoragePath(objectPath)}`, {
+    method: "POST",
+    headers: supabaseHeaders(config, { "Content-Type": photo.mimeType, "x-upsert": "false", "Cache-Control": "no-store" }),
+    body
+  });
+  if (!response.ok) throw new Error(`Supabase Storage upload failed (${response.status})`);
+}
+async function deletePrivatePhoto(config, objectPath) {
+  try {
+    await fetch(`${config.url}/storage/v1/object/${PHOTO_BUCKET}/${encodedStoragePath(objectPath)}`, {
+      method: "DELETE",
+      headers: supabaseHeaders(config)
+    });
+  } catch {
+  }
+}
+async function sendResendEmail(input) {
+  const attachments = input.photo && input.photoFileName ? [{ filename: input.photoFileName, content: input.photo.bytes.toString("base64"), content_type: input.photo.mimeType }] : void 0;
+  try {
+    const response = await fetch(RESEND_EMAILS_URL, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${input.apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: process.env.RESEND_FROM_EMAIL || "LB G\xEAnios Candidaturas <recrutamento@lbgenios.online>",
+        to: [input.to],
+        subject: input.subject,
+        text: input.text,
+        html: input.html,
+        ...attachments ? { attachments } : {}
+      })
+    });
+    if (!response.ok) console.error(`[Candidaturas] Resend rejected an email (HTTP ${response.status}).`);
+    return response.ok;
+  } catch {
+    console.error("[Candidaturas] Resend request failed.");
+    return false;
+  }
+}
+function escapeHtml(value) {
+  return value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+}
+async function submitCandidature(input, clientIp) {
+  const publicConfig = getPublicCandidatureConfig();
+  if (!publicConfig.submitAvailable) failUnavailable();
+  const supabase = getSupabaseConfig();
+  const resendKey = process.env.RESEND_API_KEY;
+  if (!resendKey) failUnavailable();
+  incrementRateLimit(`submit:${ipKey(clientIp)}`, SUBMISSION_LIMIT, SUBMISSION_WINDOW_MS);
+  await verifyTurnstile(input.captchaToken, clientIp, "candidature_submit");
+  const photo = parsePhotoDataUrl(input.fotoDataUrl);
+  const email = input.email.trim().toLowerCase();
+  const nome = input.nome.trim().replace(/\s+/g, " ");
+  const telefone = input.telefone.trim();
+  const area = input.area.trim().replace(/\s+/g, " ");
+  const mensagem = input.mensagem.trim();
+  const objectPath = `${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}/${randomUUID()}.${photo.extension}`;
+  await uploadPrivatePhoto(supabase, photo, objectPath);
+  let record = null;
+  let code = "";
+  try {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      code = generateTrackingCode();
+      const row = {
+        foto_url: objectPath,
+        nome,
+        email,
+        telefone,
+        area,
+        mensagem,
+        codigo: hashTrackingCode(code),
+        status: "pendente"
+      };
+      const response = await fetch(`${supabase.url}/rest/v1/candidaturas`, {
+        method: "POST",
+        headers: supabaseHeaders(supabase, { "Content-Type": "application/json", Prefer: "return=representation" }),
+        body: JSON.stringify(row)
+      });
+      if (response.status === 409 && attempt < 3) continue;
+      if (!response.ok) throw new Error(`Supabase database insert failed (${response.status})`);
+      const records = await response.json();
+      record = records[0] ?? null;
+      if (!record) throw new Error("Supabase returned no inserted candidature");
+      break;
+    }
+    if (!record) throw new Error("Could not allocate a unique tracking code");
+  } catch (error) {
+    await deletePrivatePhoto(supabase, objectPath);
+    console.error("[Candidaturas] Supabase submission failed.", error instanceof Error ? error.message : "Unknown error");
+    throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "N\xE3o foi poss\xEDvel guardar a candidatura. Verifique os dados e tente novamente." });
+  }
+  const date = new Date(record.created_at || Date.now()).toLocaleString("pt-PT", { timeZone: "Africa/Luanda" });
+  const trackingUrl = "https://lbgenios.online/acompanhar";
+  const safeName = escapeHtml(nome);
+  const safeArea = escapeHtml(area);
+  const safeMessage = escapeHtml(mensagem).replace(/\n/g, "<br>");
+  const candidateEmail = await sendResendEmail({
+    apiKey: resendKey,
+    to: email,
+    subject: "Candidatura recebida \u2014 LB G\xEAnios",
+    text: `Ol\xE1 ${nome},
+
+Recebemos a sua candidatura para ${area}.
+
+C\xF3digo de acompanhamento: ${code}
+Acompanhe o estado em: ${trackingUrl}
+
+Guarde este c\xF3digo. Para consultar a candidatura, ter\xE1 de indicar o mesmo email e c\xF3digo.
+
+LB G\xEAnios`,
+    html: `<p>Ol\xE1 ${safeName},</p><p>Recebemos a sua candidatura para <strong>${safeArea}</strong>.</p><p><strong>C\xF3digo de acompanhamento:</strong> ${code}</p><p><a href="${trackingUrl}">Acompanhar candidatura</a></p><p>Guarde este c\xF3digo. Para consultar a candidatura, ter\xE1 de indicar o mesmo email e c\xF3digo.</p><p>LB G\xEAnios</p>`
+  });
+  const adminEmail = process.env.CANDIDATURES_ADMIN_EMAIL || "recrutamento@lbgenios.online";
+  const adminEmailSent = await sendResendEmail({
+    apiKey: resendKey,
+    to: adminEmail,
+    subject: `Nova candidatura \u2014 ${nome}`,
+    text: `Nova candidatura recebida em ${date}.
+
+Nome: ${nome}
+Email: ${email}
+Telefone: ${telefone}
+\xC1rea/Fun\xE7\xE3o: ${area}
+
+Mensagem / CV:
+${mensagem}
+
+A fotografia est\xE1 anexada a este email.`,
+    html: `<p>Nova candidatura recebida em ${escapeHtml(date)}.</p><dl><dt><strong>Nome</strong></dt><dd>${safeName}</dd><dt><strong>Email</strong></dt><dd>${escapeHtml(email)}</dd><dt><strong>Telefone</strong></dt><dd>${escapeHtml(telefone)}</dd><dt><strong>\xC1rea/Fun\xE7\xE3o</strong></dt><dd>${safeArea}</dd></dl><p><strong>Mensagem / CV</strong><br>${safeMessage}</p><p>A fotografia est\xE1 anexada a este email.</p>`,
+    photo,
+    photoFileName: `candidatura-${randomUUID()}.${photo.extension}`
+  });
+  return {
+    code,
+    candidateEmailSent: candidateEmail,
+    adminEmailSent,
+    createdAt: record.created_at || (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+async function lookupCandidature(input, clientIp) {
+  const publicConfig = getPublicCandidatureConfig();
+  if (!publicConfig.lookupAvailable) failUnavailable();
+  const supabase = getSupabaseConfig();
+  incrementRateLimit(`lookup:${ipKey(clientIp)}`, LOOKUP_LIMIT, LOOKUP_WINDOW_MS);
+  await verifyTurnstile(input.captchaToken, clientIp, "candidature_lookup");
+  const email = input.email.trim().toLowerCase();
+  const url = new URL(`${supabase.url}/rest/v1/candidaturas`);
+  url.searchParams.set("select", "id,foto_url,nome,email,telefone,area,mensagem,codigo,status,created_at,mensagem_admin");
+  url.searchParams.set("email", `eq.${email}`);
+  url.searchParams.set("limit", "50");
+  try {
+    const response = await fetch(url, { headers: supabaseHeaders(supabase) });
+    if (!response.ok) throw new Error(`Supabase lookup failed (${response.status})`);
+    const records = await response.json();
+    let match = null;
+    for (const record of records) {
+      const matches = codeMatchesHash(input.code, record.codigo);
+      if (matches) match = record;
+    }
+    if (!match) throw new TRPCError({ code: "NOT_FOUND", message: "N\xE3o foi poss\xEDvel localizar uma candidatura com estes dados." });
+    const signedResponse = await fetch(`${supabase.url}/storage/v1/object/sign/${PHOTO_BUCKET}/${encodedStoragePath(match.foto_url)}`, {
+      method: "POST",
+      headers: supabaseHeaders(supabase, { "Content-Type": "application/json" }),
+      body: JSON.stringify({ expiresIn: 600 })
+    });
+    if (!signedResponse.ok) throw new Error(`Supabase signed URL failed (${signedResponse.status})`);
+    const signed = await signedResponse.json();
+    if (!signed.signedURL) throw new Error("Supabase did not return a signed URL");
+    const signedPath = signed.signedURL.startsWith("/") ? `${supabase.url}/storage/v1${signed.signedURL}` : new URL(signed.signedURL, `${supabase.url}/storage/v1/`).toString();
+    const fotoUrl = new URL(signedPath).toString();
+    return {
+      fotoUrl,
+      nome: match.nome,
+      email: match.email,
+      telefone: match.telefone,
+      area: match.area,
+      mensagem: match.mensagem,
+      status: match.status,
+      dataEnvio: match.created_at,
+      mensagemAdmin: match.mensagem_admin
+    };
+  } catch (error) {
+    if (error instanceof TRPCError) throw error;
+    console.error("[Candidaturas] Supabase lookup failed.", error instanceof Error ? error.message : "Unknown error");
+    throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "N\xE3o foi poss\xEDvel consultar a candidatura. Tente novamente mais tarde." });
+  }
+}
+
 // server/_core/llm.ts
 var ensureArray = (value) => Array.isArray(value) ? value : [value];
 var normalizeContentPart = (part) => {
@@ -940,7 +1239,7 @@ async function invokeLLM(params) {
 import { z } from "zod";
 
 // server/_core/notification.ts
-import { TRPCError } from "@trpc/server";
+import { TRPCError as TRPCError2 } from "@trpc/server";
 var TITLE_MAX_LENGTH = 1200;
 var CONTENT_MAX_LENGTH = 2e4;
 var trimValue = (value) => value.trim();
@@ -954,13 +1253,13 @@ var buildEndpointUrl = (baseUrl) => {
 };
 var validatePayload = (input) => {
   if (!isNonEmptyString2(input.title)) {
-    throw new TRPCError({
+    throw new TRPCError2({
       code: "BAD_REQUEST",
       message: "Notification title is required."
     });
   }
   if (!isNonEmptyString2(input.content)) {
-    throw new TRPCError({
+    throw new TRPCError2({
       code: "BAD_REQUEST",
       message: "Notification content is required."
     });
@@ -968,13 +1267,13 @@ var validatePayload = (input) => {
   const title = trimValue(input.title);
   const content = trimValue(input.content);
   if (title.length > TITLE_MAX_LENGTH) {
-    throw new TRPCError({
+    throw new TRPCError2({
       code: "BAD_REQUEST",
       message: `Notification title must be at most ${TITLE_MAX_LENGTH} characters.`
     });
   }
   if (content.length > CONTENT_MAX_LENGTH) {
-    throw new TRPCError({
+    throw new TRPCError2({
       code: "BAD_REQUEST",
       message: `Notification content must be at most ${CONTENT_MAX_LENGTH} characters.`
     });
@@ -984,13 +1283,13 @@ var validatePayload = (input) => {
 async function notifyOwner(payload) {
   const { title, content } = validatePayload(payload);
   if (!ENV.forgeApiUrl) {
-    throw new TRPCError({
+    throw new TRPCError2({
       code: "INTERNAL_SERVER_ERROR",
       message: "Notification service URL is not configured."
     });
   }
   if (!ENV.forgeApiKey) {
-    throw new TRPCError({
+    throw new TRPCError2({
       code: "INTERNAL_SERVER_ERROR",
       message: "Notification service API key is not configured."
     });
@@ -1022,7 +1321,7 @@ async function notifyOwner(payload) {
 }
 
 // server/_core/trpc.ts
-import { initTRPC, TRPCError as TRPCError2 } from "@trpc/server";
+import { initTRPC, TRPCError as TRPCError3 } from "@trpc/server";
 import superjson from "superjson";
 var t = initTRPC.context().create({
   transformer: superjson
@@ -1032,7 +1331,7 @@ var publicProcedure = t.procedure;
 var requireUser = t.middleware(async (opts) => {
   const { ctx, next } = opts;
   if (!ctx.user) {
-    throw new TRPCError2({ code: "UNAUTHORIZED", message: UNAUTHED_ERR_MSG });
+    throw new TRPCError3({ code: "UNAUTHORIZED", message: UNAUTHED_ERR_MSG });
   }
   return next({
     ctx: {
@@ -1046,7 +1345,7 @@ var adminProcedure = t.procedure.use(
   t.middleware(async (opts) => {
     const { ctx, next } = opts;
     if (!ctx.user || ctx.user.role !== "admin") {
-      throw new TRPCError2({ code: "FORBIDDEN", message: NOT_ADMIN_ERR_MSG });
+      throw new TRPCError3({ code: "FORBIDDEN", message: NOT_ADMIN_ERR_MSG });
     }
     return next({
       ctx: {
@@ -1079,6 +1378,362 @@ var systemRouter = router({
   })
 });
 
+// shared/news.ts
+var COMMISSION_CC_BY_URL = "https://creativecommons.org/licenses/by/4.0/";
+
+// server/newsTranslation.ts
+var TRANSLATION_ENDPOINT = "https://api.mymemory.translated.net/get";
+var MAX_SEGMENT_BYTES = 470;
+var CONTACT_EMAIL = "contacto@lbgenios.online";
+var TRANSLATION_CACHE = /* @__PURE__ */ new Map();
+function splitLongToken(token, maxBytes) {
+  const chunks = [];
+  let current = "";
+  for (const character of Array.from(token)) {
+    if (current && new TextEncoder().encode(current + character).length > maxBytes) {
+      chunks.push(current);
+      current = "";
+    }
+    current += character;
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+function splitTranslationSegments(text2, maxBytes = MAX_SEGMENT_BYTES) {
+  const protectedDecimals = text2.replace(/(\d)\.(?=\d)/g, "$1\uE000");
+  const sentences = (protectedDecimals.match(/[^.!?]+[.!?]*|[^.!?]+$/g) ?? [protectedDecimals]).map((sentence) => sentence.replace(/\uE000/g, "."));
+  const segments = [];
+  for (const sentence of sentences.map((part) => part.trim()).filter(Boolean)) {
+    if (new TextEncoder().encode(sentence).length <= maxBytes) {
+      segments.push(sentence);
+      continue;
+    }
+    let current = "";
+    for (const word of sentence.split(/\s+/)) {
+      if (new TextEncoder().encode(word).length > maxBytes) {
+        if (current) segments.push(current);
+        segments.push(...splitLongToken(word, maxBytes));
+        current = "";
+        continue;
+      }
+      const candidate = current ? `${current} ${word}` : word;
+      if (new TextEncoder().encode(candidate).length <= maxBytes) {
+        current = candidate;
+      } else {
+        if (current) segments.push(current);
+        current = word;
+      }
+    }
+    if (current) segments.push(current);
+  }
+  return segments;
+}
+function containsEnglishMarkers(text2) {
+  const markers = text2.match(/\b(?:the|and|according|compared|increased|decreased|construction output|real estate|building permits|rose|fell|has been|were|industry)\b/gi) ?? [];
+  return markers.length >= 2 || /\b(?:according to|construction output|real estate market|building permits)\b/i.test(text2);
+}
+function isUsableTranslation(original, translated) {
+  return Boolean(
+    translated?.trim() && translated.trim().toLocaleLowerCase() !== original.trim().toLocaleLowerCase() && !containsEnglishMarkers(translated)
+  );
+}
+function removePublisherMentions(text2) {
+  return text2.replace(/\b(?:do|da)\s+Eurostat(?:,?\s+(?:o\s+)?(?:serviço|organismo|gabinete)(?:\s+de estatística)?\s+da\s+(?:União Europeia|UE))?/gi, "").replace(/\bEurostat\b/gi, "").replace(/\b(?:Comissão Europeia|European Commission|BBC|CNN|Euronews)\b/gi, "").replace(/\s+([,.;:])/g, "$1").replace(/\s+(?:do|da|de)\s*$/i, "").replace(/\s{2,}/g, " ").trim();
+}
+async function translateSegment(segment) {
+  const cacheKey = `${segment}\0en|pt-PT`;
+  const cached = TRANSLATION_CACHE.get(cacheKey);
+  if (cached) return cached;
+  const url = new URL(TRANSLATION_ENDPOINT);
+  url.searchParams.set("q", segment);
+  url.searchParams.set("langpair", "en|pt-PT");
+  url.searchParams.set("de", CONTACT_EMAIL);
+  const response = await fetch(url, {
+    headers: { Accept: "application/json", "User-Agent": "LBGeniosNews/1.0 (+https://lbgenios.online)" },
+    signal: AbortSignal.timeout(8e3)
+  });
+  if (!response.ok) throw new Error(`Translation service HTTP ${response.status}`);
+  const result = await response.json();
+  const translated = result.responseData?.translatedText?.trim();
+  if (result.responseStatus !== 200 || !translated || containsEnglishMarkers(translated)) return null;
+  TRANSLATION_CACHE.set(cacheKey, translated);
+  if (TRANSLATION_CACHE.size > 1e3) {
+    const oldestKey = TRANSLATION_CACHE.keys().next().value;
+    if (oldestKey) TRANSLATION_CACHE.delete(oldestKey);
+  }
+  return translated;
+}
+async function translateNewsText(text2) {
+  const segments = splitTranslationSegments(text2);
+  if (segments.length === 0) return "";
+  const translatedSegments = [];
+  for (const segment of segments) {
+    const translated = await translateSegment(segment);
+    if (!translated) return null;
+    translatedSegments.push(translated);
+  }
+  return translatedSegments.join(" ").replace(/\s+/g, " ").trim();
+}
+
+// server/news.ts
+var EUROSTAT_INDUSTRY_FEED = new URL("https://ec.europa.eu/eurostat/en/search");
+EUROSTAT_INDUSTRY_FEED.search = new URLSearchParams({
+  p_p_id: "estatsearchportlet_WAR_estatsearchportlet",
+  p_p_lifecycle: "2",
+  p_p_state: "maximized",
+  p_p_mode: "view",
+  p_p_resource_id: "atom",
+  _estatsearchportlet_WAR_estatsearchportlet_theme: "PER_INDCOM",
+  _estatsearchportlet_WAR_estatsearchportlet_collection: "CAT_PREREL"
+}).toString();
+var FEEDS = [
+  { name: "Comiss\xE3o Europeia", url: "https://commission.europa.eu/news/feed_en" },
+  { name: "Eurostat", url: EUROSTAT_INDUSTRY_FEED.toString() }
+];
+var CACHE_TTL_MS = 10 * 60 * 1e3;
+var MAX_AGE_MS = 60 * 24 * 60 * 60 * 1e3;
+var MAX_FEED_CHARS = 15e5;
+var MAX_SUMMARY_CHARS = 360;
+var FETCH_TIMEOUT_MS = 7e3;
+var MAX_ITEMS = 20;
+var DUPLICATE_TITLE_WINDOW_MS = 7 * 24 * 60 * 60 * 1e3;
+var TOPIC_PATTERN = /\b(civil engineering|construction|construction industry|construction market|construction output|construction price|building permit|building permits|building construction|building industry|buildings?|real estate|property market|housing|house prices?|infrastructure|infrastructures|transport infrastructure|energy infrastructure|urban development|roads?|railways?|bridges?|airports?|ports?|engenharia civil|construcao civil|construcao|imobiliario|imobiliaria|imoveis|mercado imobiliario|habitacao|mercado habitacional|infraestrutura|infraestruturas|edificios?|obras|estradas?|ferrovias?|pontes?|aeroportos?|portos?)\b/;
+var EXCLUDED_PATTERN = /\b(football|soccer|futebol|sport|sports|desporto|desportos|politics|political|politica|politico|politicos|election|elections|campaign|parliament|senate|congress|politician|gossip|celebrity|celebrities|fofoca|reality show|showbiz|entertainment|telenovela|scandal|fashion|movie star)\b/;
+var STOP_WORDS = /* @__PURE__ */ new Set([
+  "about",
+  "after",
+  "along",
+  "also",
+  "among",
+  "and",
+  "are",
+  "around",
+  "from",
+  "into",
+  "more",
+  "over",
+  "that",
+  "the",
+  "this",
+  "with",
+  "within",
+  "without",
+  "years",
+  "year",
+  "for",
+  "with",
+  "and",
+  "the",
+  "from",
+  "both",
+  "down",
+  "up",
+  "of",
+  "in",
+  "by",
+  "to",
+  "a",
+  "an",
+  "on",
+  "as",
+  "at",
+  "is",
+  "it",
+  "its",
+  "new",
+  "eu",
+  "european",
+  "europe",
+  "commission",
+  "eurostat",
+  "news"
+]);
+var cachedSnapshot = null;
+var pendingFetch = null;
+async function translateNewsItems(items) {
+  const output = [];
+  const sourceNamePattern = /\b(?:Eurostat|European Commission|Comissão Europeia|BBC|CNN|Euronews)\b/i;
+  for (let offset = 0; offset < items.length; offset += 3) {
+    const batch = items.slice(offset, offset + 3);
+    const translations = await Promise.all(batch.map(async (item) => {
+      try {
+        const title = await translateNewsText(item.title);
+        if (!isUsableTranslation(item.title, title) || sourceNamePattern.test(title)) return null;
+        let summary = "";
+        if (item.summary) {
+          const translatedSummary = await translateNewsText(item.summary);
+          if (isUsableTranslation(item.summary, translatedSummary)) {
+            summary = removePublisherMentions(translatedSummary);
+          }
+        }
+        return { ...item, title, summary };
+      } catch (error) {
+        console.warn(`[News] Falha na tradu\xE7\xE3o ${item.id}:`, error instanceof Error ? error.message : error);
+        return null;
+      }
+    }));
+    output.push(...translations.filter((item) => item !== null));
+  }
+  return output;
+}
+function decodeXml(value) {
+  const namedEntities = {
+    amp: "&",
+    lt: "<",
+    gt: ">",
+    quot: '"',
+    apos: "'",
+    nbsp: " ",
+    rsquo: "\u2019",
+    lsquo: "\u2018",
+    rdquo: "\u201D",
+    ldquo: "\u201C",
+    ndash: "\u2013",
+    mdash: "\u2014",
+    hellip: "\u2026"
+  };
+  return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&#x([\da-f]{1,6});/gi, (_match, hex) => String.fromCodePoint(Number.parseInt(hex, 16))).replace(/&#(\d+);/g, (_match, decimal) => String.fromCodePoint(Number.parseInt(decimal, 10))).replace(/&([a-z][a-z\d]+);/gi, (match, entity) => namedEntities[entity.toLowerCase()] ?? match).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+}
+function getTagText(xml, tagName) {
+  const escapedName = tagName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = xml.match(new RegExp(`<${escapedName}\\b[^>]*>([\\s\\S]*?)<\\/${escapedName}\\s*>`, "i"));
+  return match?.[1] ? decodeXml(match[1]) : "";
+}
+function getAttribute(tag, attributeName) {
+  const escapedName = attributeName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return tag.match(new RegExp(`\\b${escapedName}\\s*=\\s*(["'])(.*?)\\1`, "i"))?.[2] ?? "";
+}
+function isAllowedPublisherHost(hostname) {
+  return hostname === "europa.eu" || hostname.endsWith(".europa.eu");
+}
+function getEntryUrl(entry, baseUrl) {
+  const linkTags = Array.from(entry.matchAll(/<link\b[^>]*?(?:\/>|>)/gi), (match) => match[0]);
+  const alternateTag = linkTags.find((tag) => getAttribute(tag, "rel").toLowerCase() !== "self" && getAttribute(tag, "href"));
+  const href = alternateTag ? getAttribute(alternateTag, "href") : "";
+  const rawLink = href || getTagText(entry, "link");
+  if (!rawLink) return "";
+  try {
+    const url = new URL(rawLink, baseUrl);
+    if (url.protocol === "http:" && isAllowedPublisherHost(url.hostname)) url.protocol = "https:";
+    if (url.protocol !== "https:" || !isAllowedPublisherHost(url.hostname)) return "";
+    url.hash = "";
+    for (const key of Array.from(url.searchParams.keys())) {
+      if (/^(utm_|fbclid|gclid)/i.test(key)) url.searchParams.delete(key);
+    }
+    return url.toString();
+  } catch {
+    return "";
+  }
+}
+function normalizeText(value) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+function isRelevantNewsText(value) {
+  const normalized = normalizeText(value);
+  return TOPIC_PATTERN.test(normalized) && !EXCLUDED_PATTERN.test(normalized);
+}
+function makeId(title, url) {
+  const slug = normalizeText(title).replace(/\s+/g, "-").slice(0, 72) || "noticia";
+  let hash = 2166136261;
+  for (let index = 0; index < url.length; index += 1) {
+    hash ^= url.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `${slug}-${(hash >>> 0).toString(36)}`;
+}
+function parseEntry(entry, source) {
+  const title = getTagText(entry, "title");
+  const summary = getTagText(entry, "description") || getTagText(entry, "summary") || getTagText(entry, "content:encoded") || getTagText(entry, "content");
+  const rawDate = getTagText(entry, "pubDate") || getTagText(entry, "published") || getTagText(entry, "updated") || getTagText(entry, "dc:date");
+  const url = getEntryUrl(entry, source.url);
+  const date = rawDate ? new Date(rawDate) : null;
+  if (!title || !url || !date || Number.isNaN(date.getTime())) return null;
+  return { title, summary, url, publishedAt: date.toISOString() };
+}
+function parseNewsFeed(xml, source) {
+  if (!xml.trim() || xml.length > MAX_FEED_CHARS) return [];
+  const entryBlocks = Array.from(xml.matchAll(/<(item|entry)\b[^>]*>[\s\S]*?<\/\1\s*>/gi), (match) => match[0]);
+  const now = Date.now();
+  return entryBlocks.flatMap((entry) => {
+    const parsed = parseEntry(entry, source);
+    if (!parsed) return [];
+    const age = now - new Date(parsed.publishedAt).getTime();
+    if (age < -24 * 60 * 60 * 1e3 || age > MAX_AGE_MS) return [];
+    if (!isRelevantNewsText(`${parsed.title} ${parsed.summary}`)) return [];
+    const summary = parsed.summary.length > MAX_SUMMARY_CHARS ? `${parsed.summary.slice(0, MAX_SUMMARY_CHARS).trimEnd()}\u2026` : parsed.summary;
+    return [{
+      id: makeId(parsed.title, parsed.url),
+      title: parsed.title,
+      summary,
+      source: source.name,
+      url: parsed.url,
+      publishedAt: parsed.publishedAt,
+      licenseName: "CC BY 4.0",
+      licenseUrl: COMMISSION_CC_BY_URL
+    }];
+  });
+}
+function overlapRatio(left, right) {
+  const leftWords = new Set(normalizeText(left).split(" ").filter((word) => word.length > 2 && !STOP_WORDS.has(word)));
+  const rightWords = new Set(normalizeText(right).split(" ").filter((word) => word.length > 2 && !STOP_WORDS.has(word)));
+  if (leftWords.size < 4 || rightWords.size < 4) return leftWords.size === rightWords.size && normalizeText(left) === normalizeText(right) ? 1 : 0;
+  const intersection = Array.from(leftWords).filter((word) => rightWords.has(word)).length;
+  return intersection / Math.min(leftWords.size, rightWords.size);
+}
+function deduplicateNews(items) {
+  const seenUrls = /* @__PURE__ */ new Set();
+  const unique = [];
+  for (const item of [...items].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))) {
+    if (seenUrls.has(item.url)) continue;
+    if (unique.some((existing) => {
+      const publishedDifference = Math.abs(Date.parse(existing.publishedAt) - Date.parse(item.publishedAt));
+      return publishedDifference <= DUPLICATE_TITLE_WINDOW_MS && overlapRatio(existing.title, item.title) >= 0.82;
+    })) continue;
+    seenUrls.add(item.url);
+    unique.push(item);
+    if (unique.length >= MAX_ITEMS) break;
+  }
+  return unique;
+}
+async function fetchSource(source) {
+  try {
+    const response = await fetch(source.url, {
+      headers: {
+        Accept: "application/atom+xml, application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.1",
+        "User-Agent": "LBGeniosNews/1.0 (+https://lbgenios.online)"
+      },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const xml = await response.text();
+    return parseNewsFeed(xml, source);
+  } catch (error) {
+    console.warn(`[News] Falha ao consultar ${source.name}:`, error instanceof Error ? error.message : error);
+    return [];
+  }
+}
+async function loadNewsSnapshot() {
+  const sourceResults = await Promise.all(FEEDS.map(fetchSource));
+  const items = deduplicateNews(sourceResults.flat());
+  return {
+    items: await translateNewsItems(items),
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+async function getNewsFeedSnapshot() {
+  const now = Date.now();
+  if (cachedSnapshot && cachedSnapshot.expiresAt > now) return cachedSnapshot.snapshot;
+  if (pendingFetch) return pendingFetch;
+  pendingFetch = loadNewsSnapshot().then((snapshot) => {
+    if (snapshot.items.length === 0 && cachedSnapshot?.snapshot.items.length) return cachedSnapshot.snapshot;
+    cachedSnapshot = { snapshot, expiresAt: Date.now() + CACHE_TTL_MS };
+    return snapshot;
+  }).finally(() => {
+    pendingFetch = null;
+  });
+  return pendingFetch;
+}
+
 // server/routers.ts
 var chatMessageSchema = z2.object({
   role: z2.enum(["assistant", "user"]),
@@ -1099,6 +1754,23 @@ var leadSchema = z2.object({
   preferredDate: z2.string().max(500).optional(),
   summary: z2.string().max(6e3).optional()
 });
+var candidatureSchema = z2.object({
+  nome: z2.string().trim().min(2).max(150),
+  email: z2.string().trim().email().max(254),
+  telefone: z2.string().trim().min(6).max(40),
+  area: z2.string().trim().min(2).max(160),
+  mensagem: z2.string().trim().min(1).max(5e3),
+  fotoDataUrl: z2.string().max(29e5),
+  captchaToken: z2.string().min(1).max(4096)
+});
+var candidatureLookupSchema = z2.object({
+  email: z2.string().trim().email().max(254),
+  code: z2.string().trim().toUpperCase().regex(/^LB-[A-F0-9]{20}$/),
+  captchaToken: z2.string().min(1).max(4096)
+});
+function getClientIp(req) {
+  return req.ip;
+}
 var appRouter = router({
   system: systemRouter,
   auth: router({
@@ -1142,6 +1814,17 @@ var appRouter = router({
       const result = await createLeadSubmission(input);
       return { success: true, saved: result.saved };
     })
+  }),
+  candidaturas: router({
+    publicConfig: publicProcedure.query(() => getPublicCandidatureConfig()),
+    submit: publicProcedure.input(candidatureSchema).mutation(({ ctx, input }) => submitCandidature(input, getClientIp(ctx.req))),
+    lookup: publicProcedure.input(candidatureLookupSchema).mutation(({ ctx, input }) => lookupCandidature(input, getClientIp(ctx.req)))
+  }),
+  news: router({
+    feed: publicProcedure.query(async ({ ctx }) => {
+      ctx.res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=900");
+      return getNewsFeedSnapshot();
+    })
   })
 });
 
@@ -1162,6 +1845,7 @@ async function createContext(opts) {
 
 // server/_core/app.ts
 var app = express2();
+app.set("trust proxy", 1);
 app.use(express2.json({ limit: "50mb" }));
 app.use(express2.urlencoded({ limit: "50mb", extended: true }));
 app.use(

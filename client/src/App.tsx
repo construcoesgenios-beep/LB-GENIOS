@@ -8,6 +8,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import ChurchProject from "./pages/ChurchProject";
 import CandidaturasPage from "./pages/CandidaturasPage";
+import AcompanharPage from "./pages/AcompanharPage";
 import HomePage from "./pages/HomePage";
 import {
   AboutPage,
@@ -61,6 +62,7 @@ function Router() {
         <Route path="/candidaturas/processo">
           {() => <CandidaturasPage view="process" />}
         </Route>
+        <Route path="/acompanhar" component={AcompanharPage} />
         <Route path="/candidaturas">
           {() => <CandidaturasPage view="cover" />}
         </Route>
