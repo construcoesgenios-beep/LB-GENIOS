@@ -279,13 +279,13 @@ export async function submitCandidature(input: CandidatureInput, clientIp?: stri
     html: `<p>Olá ${safeName},</p><p>Recebemos a sua candidatura para <strong>${safeArea}</strong>.</p><p><strong>Código de acompanhamento:</strong> ${code}</p><p><a href="${trackingUrl}">Acompanhar candidatura</a></p><p>Guarde este código. Para consultar a candidatura, terá de indicar o mesmo email e código.</p><p>LB Gênios</p>`,
   });
 
-  const adminEmail = process.env.CANDIDATURES_ADMIN_EMAIL || "recrutamento@lbgenios.online";
+  const adminEmail = "contacto@lbgenios.online";
   const adminEmailSent = await sendResendEmail({
     apiKey: resendKey,
     to: adminEmail,
     subject: `Nova candidatura — ${nome}`,
-    text: `Nova candidatura recebida em ${date}.\n\nNome: ${nome}\nEmail: ${email}\nTelefone: ${telefone}\nÁrea/Função: ${area}\n\nMensagem / CV:\n${mensagem}\n\nA fotografia está anexada a este email.`,
-    html: `<p>Nova candidatura recebida em ${escapeHtml(date)}.</p><dl><dt><strong>Nome</strong></dt><dd>${safeName}</dd><dt><strong>Email</strong></dt><dd>${escapeHtml(email)}</dd><dt><strong>Telefone</strong></dt><dd>${escapeHtml(telefone)}</dd><dt><strong>Área/Função</strong></dt><dd>${safeArea}</dd></dl><p><strong>Mensagem / CV</strong><br>${safeMessage}</p><p>A fotografia está anexada a este email.</p>`,
+    text: `Nova candidatura recebida em ${date}.\n\nNome: ${nome}\nEmail: ${email}\nTelefone: ${telefone}\nÁrea/Função: ${area}\n\nMensagem / CV:\n${mensagem}\n\nA fotografia está anexada a este email.\n\nAcesso protegido à candidatura: ${trackingUrl}\nEmail: ${email}\nCódigo de acompanhamento: ${code}`,
+    html: `<p>Nova candidatura recebida em ${escapeHtml(date)}.</p><dl><dt><strong>Nome</strong></dt><dd>${safeName}</dd><dt><strong>Email</strong></dt><dd>${escapeHtml(email)}</dd><dt><strong>Telefone</strong></dt><dd>${escapeHtml(telefone)}</dd><dt><strong>Área/Função</strong></dt><dd>${safeArea}</dd></dl><p><strong>Mensagem / CV</strong><br>${safeMessage}</p><p>A fotografia está anexada a este email.</p><p><a href="${trackingUrl}">Acesso protegido à candidatura</a><br>Email: ${escapeHtml(email)}<br>Código de acompanhamento: ${code}</p>`,
     photo,
     photoFileName: `candidatura-${randomUUID()}.${photo.extension}`,
   });

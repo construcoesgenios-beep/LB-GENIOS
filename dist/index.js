@@ -938,7 +938,7 @@ Guarde este c\xF3digo. Para consultar a candidatura, ter\xE1 de indicar o mesmo 
 LB G\xEAnios`,
     html: `<p>Ol\xE1 ${safeName},</p><p>Recebemos a sua candidatura para <strong>${safeArea}</strong>.</p><p><strong>C\xF3digo de acompanhamento:</strong> ${code}</p><p><a href="${trackingUrl}">Acompanhar candidatura</a></p><p>Guarde este c\xF3digo. Para consultar a candidatura, ter\xE1 de indicar o mesmo email e c\xF3digo.</p><p>LB G\xEAnios</p>`
   });
-  const adminEmail = process.env.CANDIDATURES_ADMIN_EMAIL || "recrutamento@lbgenios.online";
+  const adminEmail = "contacto@lbgenios.online";
   const adminEmailSent = await sendResendEmail({
     apiKey: resendKey,
     to: adminEmail,
@@ -953,8 +953,12 @@ Telefone: ${telefone}
 Mensagem / CV:
 ${mensagem}
 
-A fotografia est\xE1 anexada a este email.`,
-    html: `<p>Nova candidatura recebida em ${escapeHtml(date)}.</p><dl><dt><strong>Nome</strong></dt><dd>${safeName}</dd><dt><strong>Email</strong></dt><dd>${escapeHtml(email)}</dd><dt><strong>Telefone</strong></dt><dd>${escapeHtml(telefone)}</dd><dt><strong>\xC1rea/Fun\xE7\xE3o</strong></dt><dd>${safeArea}</dd></dl><p><strong>Mensagem / CV</strong><br>${safeMessage}</p><p>A fotografia est\xE1 anexada a este email.</p>`,
+A fotografia est\xE1 anexada a este email.
+
+Acesso protegido \xE0 candidatura: ${trackingUrl}
+Email: ${email}
+C\xF3digo de acompanhamento: ${code}`,
+    html: `<p>Nova candidatura recebida em ${escapeHtml(date)}.</p><dl><dt><strong>Nome</strong></dt><dd>${safeName}</dd><dt><strong>Email</strong></dt><dd>${escapeHtml(email)}</dd><dt><strong>Telefone</strong></dt><dd>${escapeHtml(telefone)}</dd><dt><strong>\xC1rea/Fun\xE7\xE3o</strong></dt><dd>${safeArea}</dd></dl><p><strong>Mensagem / CV</strong><br>${safeMessage}</p><p>A fotografia est\xE1 anexada a este email.</p><p><a href="${trackingUrl}">Acesso protegido \xE0 candidatura</a><br>Email: ${escapeHtml(email)}<br>C\xF3digo de acompanhamento: ${code}</p>`,
     photo,
     photoFileName: `candidatura-${randomUUID()}.${photo.extension}`
   });

@@ -1,8 +1,8 @@
-import { useState, type ChangeEvent, type FormEvent } from "react";
-import { ArrowRight, Building2, Check, ChevronRight, FileText, HardHat, Mail, Ruler, Upload } from "lucide-react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { ArrowLeft, ArrowRight, Building2, Check, ChevronRight, FileText, HardHat, Mail, Ruler, Upload } from "lucide-react";
 import { Link } from "wouter";
 import { SiteLayout } from "@/components/SiteChrome";
-import TurnstileCaptcha from "@/components/TurnstileCaptcha";
+import TurnstileCaptcha, { type TurnstileCaptchaHandle } from "@/components/TurnstileCaptcha";
 import { trpc } from "@/lib/trpc";
 
 type AreaId = "obra" | "tecnica" | "escritorio";
@@ -52,21 +52,32 @@ function readAsDataUrl(file: File): Promise<string> {
 }
 
 export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | "process" }) {
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [areaId, setAreaId] = useState<AreaId | null>(null);
   const [role, setRole] = useState<string | null>(null);
   const [photo, setPhoto] = useState<File | null>(null);
-  const [captchaToken, setCaptchaToken] = useState("");
   const [captchaResetKey, setCaptchaResetKey] = useState(0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionError, setSubmissionError] = useState("");
+  const captchaRef = useRef<TurnstileCaptchaHandle | null>(null);
+  const submissionLock = useRef(false);
   const [submission, setSubmission] = useState<{ name: string; role: string; code: string; candidateEmailSent: boolean; adminEmailSent: boolean } | null>(null);
   const selectedArea = AREAS.find((area) => area.id === areaId);
   const configQuery = trpc.candidaturas.publicConfig.useQuery(undefined, { enabled: view === "process", staleTime: 60_000 });
-  const submitMutation = trpc.candidaturas.submit.useMutation({
-    onError: () => {
-      setCaptchaToken("");
-      setCaptchaResetKey((current) => current + 1);
-    },
-  });
+  const submitMutation = trpc.candidaturas.submit.useMutation();
   const photoIsValid = Boolean(photo && photo.size <= MAX_PHOTO_BYTES && ALLOWED_PHOTO_TYPES.includes(photo.type));
+
+  const goBack = () => {
+    setSubmissionError("");
+    if (step === 3) {
+      setStep(2);
+    } else if (step === 2) {
+      setStep(1);
+      setAreaId(null);
+      setRole(null);
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const handlePhotoChange = (event: ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget;
@@ -86,19 +97,26 @@ export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | 
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!selectedArea || !role || !photo || !photoIsValid || !captchaToken || !configQuery.data?.submitAvailable) return;
+    if (submissionLock.current || !selectedArea || !role || !photo || !photoIsValid || !configQuery.data?.submitAvailable) return;
 
     const form = event.currentTarget;
     if (!form.reportValidity()) return;
     const values = new FormData(form);
+    submissionLock.current = true;
+    setIsSubmitting(true);
+    setSubmissionError("");
+    submitMutation.reset();
     try {
+      const fotoDataUrl = await readAsDataUrl(photo);
+      const captchaToken = await captchaRef.current?.execute();
+      if (!captchaToken) throw new Error("A verificação anti-robô não devolveu um token válido. Tente novamente.");
       const result = await submitMutation.mutateAsync({
         nome: String(values.get("nome") ?? "").trim(),
         email: String(values.get("email") ?? "").trim(),
         telefone: String(values.get("telefone") ?? "").trim(),
         area: `${selectedArea.title} / ${role}`,
         mensagem: String(values.get("mensagem") ?? "").trim(),
-        fotoDataUrl: await readAsDataUrl(photo),
+        fotoDataUrl,
         captchaToken,
       });
       setSubmission({
@@ -108,9 +126,13 @@ export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | 
         candidateEmailSent: result.candidateEmailSent,
         adminEmailSent: result.adminEmailSent,
       });
-      setCaptchaToken("");
-    } catch {
-      // O estado de erro público é apresentado abaixo sem expor detalhes da base de dados.
+      setCaptchaResetKey((current) => current + 1);
+    } catch (error) {
+      setSubmissionError(error instanceof Error ? error.message : "Não foi possível enviar a candidatura. Tente novamente.");
+      setCaptchaResetKey((current) => current + 1);
+    } finally {
+      submissionLock.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -133,17 +155,17 @@ export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | 
             <div className="container">
               <div className="application-page-heading">
                 <span className="application-kicker">Processo de candidatura</span>
-                <h1 id="application-title">Comece por escolher a sua área.</h1>
+                <h1 id="application-title">{step === 1 ? "Comece por escolher a sua área." : step === 2 ? "Escolha uma função." : "Preencha os seus dados."}</h1>
                 <p>Os campos dependem da função seleccionada. Os seus dados são guardados com acesso restrito e usados para avaliar a candidatura.</p>
               </div>
 
               <ol className="application-progress" aria-label="Etapas da candidatura">
-                <li className="is-current"><span>01</span><strong>Área</strong></li>
-                <li className={selectedArea ? "is-current" : ""}><span>02</span><strong>Função</strong></li>
-                <li className={role ? "is-current" : ""}><span>03</span><strong>Dados</strong></li>
+                <li className={step === 1 ? "is-current" : ""}><span>01</span><strong>Área</strong></li>
+                <li className={step === 2 ? "is-current" : ""}><span>02</span><strong>Função</strong></li>
+                <li className={step === 3 ? "is-current" : ""}><span>03</span><strong>Dados</strong></li>
               </ol>
 
-              <section className="application-step" id="area-selection" aria-labelledby="area-step-title">
+              {step === 1 && <section className="application-step" id="area-selection" aria-labelledby="area-step-title">
                 <div className="application-step__heading">
                   <span>PASSO 01</span>
                   <h2 id="area-step-title">Escolha da área</h2>
@@ -156,7 +178,7 @@ export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | 
                       type="button"
                       key={id}
                       aria-pressed={areaId === id}
-                      onClick={() => { setAreaId(id); setRole(null); setSubmission(null); }}
+                      onClick={() => { setAreaId(id); setRole(null); setSubmission(null); setStep(2); window.scrollTo({ top: 0, behavior: "smooth" }); }}
                     >
                       <Icon size={22} aria-hidden="true" />
                       <span className="application-area-card__title">{title}</span>
@@ -165,18 +187,19 @@ export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | 
                     </button>
                   ))}
                 </div>
-              </section>
+              </section>}
 
-              {selectedArea && (
+              {step === 2 && selectedArea && (
                 <section className="application-step" aria-labelledby="role-step-title">
                   <div className="application-step__heading">
+                    <button className="page-back-button" type="button" onClick={goBack}><ArrowLeft size={17} /> Voltar</button>
                     <span>PASSO 02 · {selectedArea.title}</span>
                     <h2 id="role-step-title">Escolha a função</h2>
                     <p>Ao seleccionar uma função, abre-se o formulário correspondente.</p>
                   </div>
                   <div className="application-function-grid">
                     {selectedArea.roles.map((item) => (
-                      <button className={`application-function ${role === item ? "is-selected" : ""}`} type="button" key={item} aria-pressed={role === item} onClick={() => { setRole(item); setSubmission(null); }}>
+                      <button className={`application-function ${role === item ? "is-selected" : ""}`} type="button" key={item} aria-pressed={role === item} onClick={() => { setRole(item); setSubmission(null); setStep(3); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
                         <span>{item}</span>{role === item ? <Check size={16} /> : <ArrowRight size={15} />}
                       </button>
                     ))}
@@ -184,9 +207,10 @@ export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | 
                 </section>
               )}
 
-              {selectedArea && role && (
+              {step === 3 && selectedArea && role && (
                 <section className="application-step application-step--form" aria-labelledby="form-step-title">
                   <div className="application-step__heading">
+                    <button className="page-back-button" type="button" onClick={goBack}><ArrowLeft size={17} /> Voltar</button>
                     <span>PASSO 03 · {selectedArea.title} / {role}</span>
                     <h2 id="form-step-title">Os seus dados</h2>
                     <p>Preencha os campos obrigatórios assinalados com asterisco.</p>
@@ -238,17 +262,17 @@ export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | 
                       <p className="application-privacy-note"><FileText size={15} /> A fotografia é guardada num espaço privado. Só a equipa autorizada pode aceder aos dados da candidatura.</p>
                     </div>
 
-                  {configQuery.data?.submitAvailable && (
-                    <TurnstileCaptcha siteKey={configQuery.data.captchaSiteKey} action="candidature_submit" resetKey={captchaResetKey} onToken={setCaptchaToken} />
-                  )}
-                    {submitMutation.error && <p className="application-service-state" role="alert">{submitMutation.error.message}</p>}
-                    {submitMutation.isPending && <p className="application-form__hint" role="status">A enviar a candidatura com segurança…</p>}
+                    {configQuery.data?.submitAvailable && (
+                      <TurnstileCaptcha ref={captchaRef} siteKey={configQuery.data.captchaSiteKey} action="candidature_submit" resetKey={captchaResetKey} executeOnDemand />
+                    )}
+                    {submissionError && <p className="application-service-state" role="alert">{submissionError}</p>}
+                    {isSubmitting && <p className="application-form__hint" role="status">A validar a verificação anti-robô e a enviar a candidatura…</p>}
 
                     <div className="application-submit-row">
-                      <button className="button application-button" type="submit" disabled={submitMutation.isPending || !configQuery.data?.submitAvailable || !captchaToken || !photoIsValid}>
-                        {submitMutation.isPending ? "A enviar…" : "Enviar candidatura"} <ArrowRight size={16} />
+                      <button className="button application-button" type="submit" disabled={isSubmitting || Boolean(submission) || !configQuery.data?.submitAvailable || !photoIsValid}>
+                        {isSubmitting ? "A validar e enviar…" : "Enviar candidatura"} <ArrowRight size={16} />
                       </button>
-                      <span>É necessário concluir a verificação anti-robô antes do envio.</span>
+                      <span>A verificação anti-robô é executada ao clicar em enviar.</span>
                     </div>
 
                     {submission && (
