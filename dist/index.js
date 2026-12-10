@@ -1001,8 +1001,10 @@ async function prepareCandidatureUpload(input) {
   }
   if (!emailVerificationCodeMatches(input.code, record)) {
     try {
-      await patchEmailVerification(supabase, record.id, { attempts: `eq.${record.attempts}`, consumed_at: "is.null" }, { attempts: record.attempts + 1 });
+      const updated = await patchEmailVerification(supabase, record.id, { attempts: `eq.${record.attempts}`, consumed_at: "is.null" }, { attempts: record.attempts + 1 });
+      if (!updated.length) throw new Error("Verification attempt was not recorded");
     } catch {
+      throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "N\xE3o foi poss\xEDvel validar o c\xF3digo neste momento. Tente novamente." });
     }
     throw new TRPCError({ code: "BAD_REQUEST", message: "O c\xF3digo de verifica\xE7\xE3o est\xE1 incorrecto. Confirme os seis d\xEDgitos e tente novamente." });
   }

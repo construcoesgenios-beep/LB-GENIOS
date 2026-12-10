@@ -1020,20 +1020,35 @@ img, video { max-width: 100%; }
 .application-upload--curriculum { max-width: 560px; }
 .application-upload--curriculum.is-dragging .application-upload__control { border-color: var(--applications-orange); background: rgba(255,192,0,.12); outline: 2px solid var(--applications-orange); outline-offset: 2px; }
 .application-upload--curriculum .application-upload__control { min-height: 70px; }
-.application-security-dialog { max-width: 460px; border: 1px solid #dedede; border-radius: 0; background: #ffffff; color: #171717; }
-.application-security-dialog__header { gap: 9px; padding-right: 24px; text-align: left; }
-.application-security-dialog__header [data-slot="dialog-title"] { color: #171717; font-size: 21px; line-height: 1.2; }
-.application-security-dialog__header [data-slot="dialog-description"] { color: #5b5e62; font-size: 12px; line-height: 1.6; }
-.application-security-dialog__form { display: grid; gap: 14px; }
-.application-security-dialog__form .application-field input { min-height: 48px; font-size: 18px; letter-spacing: .2em; }
-.application-security-dialog__note { margin: 0; color: #4c5054; font-size: 11px; line-height: 1.6; }
-.application-security-dialog__note span { color: #777b80; overflow-wrap: anywhere; letter-spacing: 0; }
-.application-security-dialog__form > .button { width: 100%; min-height: 48px; justify-content: center; }
-.application-security-dialog__resend { justify-self: start; padding: 3px 0; border: 0; background: transparent; color: #222426; font-size: 11px; font-weight: 700; text-decoration: underline; text-decoration-color: var(--yellow); text-underline-offset: 3px; }
-.application-security-dialog__resend:disabled { opacity: .55; cursor: not-allowed; }
 .tracking-curriculum-link { justify-self: start; min-height: 44px; }
 @media (max-width: 640px) {
-  .application-security-dialog { width: calc(100% - 24px); max-width: none; padding: 20px 16px; }
-  .application-security-dialog__form > .button { font-size: 11px; }
   .tracking-curriculum-link { width: 100%; justify-content: center; }
+}
+
+
+/* Standalone candidature verification screen */
+.application-verification-container { max-width: 780px; }
+.application-verification-step { display: grid; gap: 19px; }
+.application-verification-step .application-page-heading { margin-bottom: 0; }
+.application-verification-step .application-page-heading h1,
+.application-verification-result h1 { margin: 9px 0; color: var(--applications-charcoal); font-size: clamp(25px, 3vw, 34px); line-height: 1.12; letter-spacing: -.035em; }
+.application-verification-recipient { display: flex; align-items: flex-start; gap: 12px; padding: 15px; border-left: 3px solid var(--applications-orange); background: #f5f5f5; color: var(--applications-charcoal); }
+.application-verification-recipient > svg { flex: 0 0 auto; color: var(--applications-orange); }
+.application-verification-recipient p { margin: 0; color: #4c5054; font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+.application-verification-recipient strong { color: #171717; }
+.application-verification-form { width: min(100%, 500px); display: grid; gap: 15px; }
+.application-verification-form .application-field input { min-height: 52px; font-size: 20px; letter-spacing: .22em; }
+.application-verification-form > .button { width: 100%; min-height: 48px; justify-content: center; }
+.application-verification-resend { justify-self: start; padding: 3px 0; border: 0; background: transparent; color: #222426; font-size: 11px; font-weight: 700; text-decoration: underline; text-decoration-color: var(--yellow); text-underline-offset: 3px; }
+.application-verification-resend:disabled { opacity: .55; cursor: not-allowed; }
+.application-verification-result { align-items: start; }
+.application-verification-success-mark { width: 44px; height: 44px; display: grid; place-items: center; background: var(--applications-orange); color: var(--black); }
+.application-verification-result > p { margin: 0; color: #4c5054; font-size: 12px; line-height: 1.7; }
+.application-verification-confirmation { width: min(100%, 560px); }
+.application-verification-result .tracking-actions { margin-top: 4px; }
+@media (max-width: 640px) {
+  .application-verification-step { padding: 18px 14px; }
+  .application-verification-form { width: 100%; }
+  .application-verification-result .tracking-actions { align-items: stretch; flex-direction: column; }
+  .application-verification-result .tracking-actions .button { width: 100%; }
 }

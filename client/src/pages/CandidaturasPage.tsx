@@ -1,9 +1,9 @@
 import { useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
-import { ArrowLeft, ArrowRight, Building2, Check, ChevronRight, FileText, HardHat, Mail, Ruler, Upload } from "lucide-react";
-import { Link } from "wouter";
+import { ArrowLeft, ArrowRight, Building2, ChevronRight, FileText, HardHat, Mail, Ruler, Upload } from "lucide-react";
+import { Link, useLocation } from "wouter";
 import { SiteLayout } from "@/components/SiteChrome";
 import TurnstileCaptcha, { type TurnstileCaptchaHandle } from "@/components/TurnstileCaptcha";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useCandidatureFlow } from "@/contexts/CandidatureFlowContext";
 import { trpc } from "@/lib/trpc";
 
 type AreaId = "obra" | "tecnica" | "escritorio";
@@ -14,14 +14,6 @@ type ApplicationArea = {
   description: string;
   roles: string[];
   Icon: typeof HardHat;
-};
-
-type CandidateDraft = {
-  nome: string;
-  email: string;
-  telefone: string;
-  area: string;
-  mensagem: string;
 };
 
 const AREAS: ApplicationArea[] = [
@@ -52,47 +44,30 @@ const ALLOWED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 const MAX_CURRICULUM_BYTES = 5 * 1024 * 1024;
 
-function readAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Não foi possível ler a fotografia."));
-    reader.onerror = () => reject(new Error("Não foi possível ler a fotografia."));
-    reader.readAsDataURL(file);
-  });
-}
-
 function isPdfFile(file: File): boolean {
-  const hasPdfExtension = file.name.toLowerCase().endsWith(".pdf");
-  const hasPdfMime = file.type === "application/pdf" || file.type === "";
-  return hasPdfExtension && hasPdfMime;
+  return file.name.toLowerCase().endsWith(".pdf") && (file.type === "application/pdf" || file.type === "");
 }
 
 export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | "process" }) {
-  const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [areaId, setAreaId] = useState<AreaId | null>(null);
-  const [role, setRole] = useState<string | null>(null);
-  const [photo, setPhoto] = useState<File | null>(null);
-  const [curriculum, setCurriculum] = useState<File | null>(null);
+  const { draft, setDraft } = useCandidatureFlow();
+  const [, setLocation] = useLocation();
+  const [step, setStep] = useState<1 | 2 | 3>(() => draft ? 3 : 1);
+  const [areaId, setAreaId] = useState<AreaId | null>(() => draft?.areaId ?? null);
+  const [role, setRole] = useState<string | null>(() => draft?.role ?? null);
+  const [photo, setPhoto] = useState<File | null>(() => draft?.photo ?? null);
+  const [photoError, setPhotoError] = useState("");
+  const [curriculum, setCurriculum] = useState<File | null>(() => draft?.curriculum ?? null);
   const [curriculumError, setCurriculumError] = useState("");
   const [isDraggingCurriculum, setIsDraggingCurriculum] = useState(false);
   const [captchaResetKey, setCaptchaResetKey] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState("");
-  const [securityOpen, setSecurityOpen] = useState(false);
-  const [challengeId, setChallengeId] = useState("");
-  const [challengeEmail, setChallengeEmail] = useState("");
-  const [otpCode, setOtpCode] = useState("");
-  const [verificationError, setVerificationError] = useState("");
-  const [pendingCandidate, setPendingCandidate] = useState<CandidateDraft | null>(null);
-  const [submission, setSubmission] = useState<{ name: string; role: string; code: string; candidateEmailSent: boolean; adminEmailSent: boolean } | null>(null);
   const captchaRef = useRef<TurnstileCaptchaHandle | null>(null);
   const submissionLock = useRef(false);
   const selectedArea = AREAS.find((area) => area.id === areaId);
   const configQuery = trpc.candidaturas.publicConfig.useQuery(undefined, { enabled: view === "process", staleTime: 60_000 });
   const requestCodeMutation = trpc.candidaturas.requestEmailCode.useMutation();
-  const verifyCodeMutation = trpc.candidaturas.verifyEmailCode.useMutation();
-  const submitMutation = trpc.candidaturas.submit.useMutation();
-  const photoIsValid = Boolean(photo && photo.size <= MAX_PHOTO_BYTES && ALLOWED_PHOTO_TYPES.includes(photo.type));
+  const photoIsValid = Boolean(photo && photo.size > 0 && photo.size <= MAX_PHOTO_BYTES && ALLOWED_PHOTO_TYPES.includes(photo.type));
   const curriculumIsValid = Boolean(curriculum && curriculum.size > 0 && curriculum.size <= MAX_CURRICULUM_BYTES && isPdfFile(curriculum));
 
   const goBack = () => {
@@ -111,21 +86,25 @@ export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | 
     const input = event.currentTarget;
     const selected = input.files?.[0] ?? null;
     setPhoto(selected);
-    setSubmission(null);
-    if (selected && selected.size > MAX_PHOTO_BYTES) {
-      input.setCustomValidity("A fotografia não pode exceder 2 MB.");
-      input.reportValidity();
-    } else if (selected && !ALLOWED_PHOTO_TYPES.includes(selected.type)) {
-      input.setCustomValidity("Escolha uma fotografia JPG, PNG ou WebP.");
-      input.reportValidity();
+    setSubmissionError("");
+    if (!selected) {
+      setPhotoError("");
+    } else if (selected.size > MAX_PHOTO_BYTES) {
+      setPhotoError("A fotografia não pode exceder 2 MB.");
+      input.value = "";
+      setPhoto(null);
+    } else if (!ALLOWED_PHOTO_TYPES.includes(selected.type)) {
+      setPhotoError("Escolha uma fotografia JPG, PNG ou WebP.");
+      input.value = "";
+      setPhoto(null);
     } else {
-      input.setCustomValidity("");
+      setPhotoError("");
     }
   };
 
   const acceptCurriculum = (selected: File | null, input?: HTMLInputElement) => {
     setCurriculumError("");
-    setSubmission(null);
+    setSubmissionError("");
     if (!selected) {
       setCurriculum(null);
       return;
@@ -161,109 +140,46 @@ export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | 
     acceptCurriculum(event.dataTransfer.files?.[0] ?? null);
   };
 
-  const requestEmailCode = async (candidate: CandidateDraft) => {
-    const captchaToken = await captchaRef.current?.execute();
-    if (!captchaToken) throw new Error("A verificação anti-robô não devolveu um token válido. Tente novamente.");
-    const result = await requestCodeMutation.mutateAsync({ email: candidate.email, captchaToken });
-    setPendingCandidate(candidate);
-    setChallengeId(result.challengeId);
-    setChallengeEmail(candidate.email);
-    setOtpCode("");
-    setVerificationError("");
-    setSecurityOpen(true);
-    setCaptchaResetKey((current) => current + 1);
-  };
-
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (submissionLock.current || !selectedArea || !role || !photoIsValid || !curriculumIsValid || !configQuery.data?.submitAvailable) return;
+    if (submissionLock.current || !selectedArea || !role || !configQuery.data?.submitAvailable) return;
+    setPhotoError(photoIsValid ? "" : "Escolha uma fotografia JPG, PNG ou WebP com até 2 MB.");
+    if (curriculumIsValid) setCurriculumError("");
+    else if (curriculum) setCurriculumError("Só é permitido ficheiro PDF.");
+    else setCurriculumError((current) => current || "O currículo / CV em PDF é obrigatório.");
+    if (!photoIsValid || !curriculumIsValid || !photo || !curriculum) return;
     const form = event.currentTarget;
     if (!form.reportValidity()) return;
     const values = new FormData(form);
-    const candidate: CandidateDraft = {
-      nome: String(values.get("nome") ?? "").trim(),
-      email: String(values.get("email") ?? "").trim(),
-      telefone: String(values.get("telefone") ?? "").trim(),
-      area: `${selectedArea.title} / ${role}`,
-      mensagem: String(values.get("mensagem") ?? "").trim(),
-    };
+    const nome = String(values.get("nome") ?? "").trim();
+    const email = String(values.get("email") ?? "").trim();
+    const telefone = String(values.get("telefone") ?? "").trim();
+    const mensagem = String(values.get("mensagem") ?? "").trim();
     submissionLock.current = true;
     setIsSubmitting(true);
     setSubmissionError("");
     requestCodeMutation.reset();
     try {
-      await requestEmailCode(candidate);
-    } catch (error) {
-      setSubmissionError(error instanceof Error ? error.message : "Não foi possível enviar o código. Tente novamente.");
+      const captchaToken = await captchaRef.current?.execute();
+      if (!captchaToken) throw new Error("A verificação anti-robô não devolveu um token válido. Tente novamente.");
+      const challenge = await requestCodeMutation.mutateAsync({ email, captchaToken });
+      setDraft({
+        areaId: selectedArea.id,
+        role,
+        nome,
+        email,
+        telefone,
+        area: `${selectedArea.title} / ${role}`,
+        mensagem,
+        photo,
+        curriculum,
+        challengeId: challenge.challengeId,
+      });
       setCaptchaResetKey((current) => current + 1);
-    } finally {
-      submissionLock.current = false;
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleResendCode = async () => {
-    if (!pendingCandidate || submissionLock.current) return;
-    submissionLock.current = true;
-    setIsSubmitting(true);
-    setVerificationError("");
-    requestCodeMutation.reset();
-    try {
-      await requestEmailCode(pendingCandidate);
+      setLocation("/candidaturas/verificacao");
     } catch (error) {
-      setVerificationError(error instanceof Error ? error.message : "Não foi possível enviar um novo código. Tente novamente.");
+      setSubmissionError(error instanceof Error ? error.message : "Não foi possível enviar o código de verificação. Tente novamente.");
       setCaptchaResetKey((current) => current + 1);
-    } finally {
-      submissionLock.current = false;
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleVerifyAndSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (submissionLock.current || !challengeId || !pendingCandidate || !photo || !curriculum || !curriculumIsValid) return;
-    const form = event.currentTarget;
-    if (!form.reportValidity()) return;
-    if (pendingCandidate.email.trim().toLowerCase() !== challengeEmail.trim().toLowerCase()) {
-      setVerificationError("O email da candidatura mudou. Feche esta janela e peça um novo código.");
-      return;
-    }
-    submissionLock.current = true;
-    setIsSubmitting(true);
-    setVerificationError("");
-    verifyCodeMutation.reset();
-    submitMutation.reset();
-    try {
-      const upload = await verifyCodeMutation.mutateAsync({ challengeId, code: otpCode });
-      const uploadResponse = await fetch(upload.uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": "application/pdf", "x-upsert": "true" },
-        body: curriculum,
-      });
-      if (!uploadResponse.ok) throw new Error("Não foi possível carregar o currículo PDF. Tente novamente.");
-      const fotoDataUrl = await readAsDataUrl(photo);
-      const result = await submitMutation.mutateAsync({
-        challengeId,
-        code: otpCode,
-        nome: pendingCandidate.nome,
-        email: pendingCandidate.email,
-        telefone: pendingCandidate.telefone,
-        area: pendingCandidate.area,
-        mensagem: pendingCandidate.mensagem,
-        fotoDataUrl,
-        curriculoPath: upload.path,
-      });
-      setSubmission({
-        name: pendingCandidate.nome,
-        role: pendingCandidate.area.split(" / ").slice(1).join(" / "),
-        code: result.code,
-        candidateEmailSent: result.candidateEmailSent,
-        adminEmailSent: result.adminEmailSent,
-      });
-      setSecurityOpen(false);
-      setOtpCode("");
-    } catch (error) {
-      setVerificationError(error instanceof Error ? error.message : "Não foi possível verificar e enviar a candidatura. Tente novamente.");
     } finally {
       submissionLock.current = false;
       setIsSubmitting(false);
@@ -312,7 +228,7 @@ export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | 
                       type="button"
                       key={id}
                       aria-pressed={areaId === id}
-                      onClick={() => { setAreaId(id); setRole(null); setSubmission(null); setStep(2); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                      onClick={() => { setDraft(null); setAreaId(id); setRole(null); setStep(2); window.scrollTo({ top: 0, behavior: "smooth" }); }}
                     >
                       <Icon size={22} aria-hidden="true" />
                       <span className="application-area-card__title">{title}</span>
@@ -333,8 +249,8 @@ export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | 
                   </div>
                   <div className="application-function-grid">
                     {selectedArea.roles.map((item) => (
-                      <button className={`application-function ${role === item ? "is-selected" : ""}`} type="button" key={item} aria-pressed={role === item} onClick={() => { setRole(item); setSubmission(null); setStep(3); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
-                        <span>{item}</span>{role === item ? <Check size={16} /> : <ArrowRight size={15} />}
+                      <button className={`application-function ${role === item ? "is-selected" : ""}`} type="button" key={item} aria-pressed={role === item} onClick={() => { setRole(item); setStep(3); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+                        <span>{item}</span><ArrowRight size={15} />
                       </button>
                     ))}
                   </div>
@@ -365,15 +281,15 @@ export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | 
                       <div className="application-form-grid">
                         <label className="application-field">
                           <span>Nome completo <b aria-hidden="true">*</b></span>
-                          <input name="nome" type="text" autoComplete="name" maxLength={150} required />
+                          <input name="nome" type="text" autoComplete="name" maxLength={150} defaultValue={draft?.nome ?? ""} required />
                         </label>
                         <label className="application-field">
                           <span>Email <b aria-hidden="true">*</b></span>
-                          <input name="email" type="email" autoComplete="email" maxLength={254} required />
+                          <input name="email" type="email" autoComplete="email" maxLength={254} defaultValue={draft?.email ?? ""} required />
                         </label>
                         <label className="application-field">
                           <span>Telefone <b aria-hidden="true">*</b></span>
-                          <input name="telefone" type="tel" autoComplete="tel" placeholder="+244 …" maxLength={40} required />
+                          <input name="telefone" type="tel" autoComplete="tel" placeholder="+244 …" maxLength={40} defaultValue={draft?.telefone ?? ""} required />
                         </label>
                         <label className="application-field">
                           <span>Área / função seleccionada</span>
@@ -387,8 +303,9 @@ export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | 
                       <label className="application-upload application-upload--photo">
                         <span className="application-upload__label">Foto <b aria-hidden="true">*</b></span>
                         <span className="application-upload__control"><Upload size={17} /><span>{photo?.name ?? "Escolher fotografia"}</span><small>JPG, PNG ou WebP · até 2 MB</small></span>
-                        <input name="foto" type="file" accept="image/jpeg,image/png,image/webp" required onChange={handlePhotoChange} />
+                        <input name="foto" type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoChange} />
                       </label>
+                      {photoError && <p className="application-service-state" role="alert">{photoError}</p>}
                       <label
                         className={`application-upload application-upload--curriculum${isDraggingCurriculum ? " is-dragging" : ""}`}
                         onDragOver={(event) => { event.preventDefault(); setIsDraggingCurriculum(true); }}
@@ -397,12 +314,12 @@ export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | 
                       >
                         <span className="application-upload__label">Currículo / CV <b aria-hidden="true">*</b></span>
                         <span className="application-upload__control"><FileText size={17} /><span>{curriculum?.name ?? "Escolher ficheiro"}</span><small>PDF · até 5 MB</small></span>
-                        <input name="curriculo" type="file" accept=".pdf,application/pdf" required onChange={handleCurriculumChange} />
+                        <input name="curriculo" type="file" accept=".pdf,application/pdf" onChange={handleCurriculumChange} />
                       </label>
                       {curriculumError && <p className="application-service-state" role="alert">{curriculumError}</p>}
                       <label className="application-field application-field--full">
                         <span>Mensagem (opcional)</span>
-                        <textarea name="mensagem" rows={2} maxLength={1000} placeholder="Escreva uma nota breve, se desejar." />
+                        <textarea name="mensagem" rows={2} maxLength={1000} defaultValue={draft?.mensagem ?? ""} placeholder="Escreva uma nota breve, se desejar." />
                       </label>
                       <p className="application-privacy-note"><FileText size={15} /> A fotografia e o currículo são guardados num espaço privado. Só a equipa autorizada pode aceder aos documentos da candidatura.</p>
                     </div>
@@ -411,27 +328,14 @@ export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | 
                       <TurnstileCaptcha ref={captchaRef} siteKey={configQuery.data.captchaSiteKey} action="candidature_submit" resetKey={captchaResetKey} executeOnDemand />
                     )}
                     {submissionError && <p className="application-service-state" role="alert">{submissionError}</p>}
-                    {isSubmitting && !securityOpen && <p className="application-form__hint" role="status">A validar a verificação anti-robô e a enviar um código para o seu email…</p>}
+                    {isSubmitting && <p className="application-form__hint" role="status">A validar a verificação anti-robô e a enviar um código para o seu email…</p>}
 
                     <div className="application-submit-row">
-                      <button className="button application-button" type="submit" disabled={isSubmitting || Boolean(submission) || !configQuery.data?.submitAvailable || !photoIsValid || !curriculumIsValid}>
+                      <button className="button application-button" type="submit" disabled={isSubmitting || !configQuery.data?.submitAvailable}>
                         {isSubmitting ? "A preparar verificação…" : "Enviar candidatura"} <ArrowRight size={16} />
                       </button>
-                      <span>A verificação anti-robô é executada ao iniciar o envio.</span>
+                      <span>Depois de enviar, abrirá um ecrã separado para introduzir o código recebido por email.</span>
                     </div>
-
-                    {submission && (
-                      <div className="application-confirmation" role="status">
-                        <Check size={18} />
-                        <div>
-                          <p>Obrigado, {submission.name}. A candidatura para <strong>{submission.role}</strong> foi registada.</p>
-                          <p className="application-confirmation__code">Código de acompanhamento: <strong>{submission.code}</strong></p>
-                          <p>{submission.candidateEmailSent ? "Enviámos o código para o seu email." : "Não foi possível enviar o email de confirmação; guarde este código para consultar a candidatura."}</p>
-                          {!submission.adminEmailSent && <p>A equipa foi registada com uma falha de notificação. Se necessário, contacte <a href="mailto:apoio@lbgenios.online">apoio@lbgenios.online</a>.</p>}
-                          <Link className="button application-button" href="/acompanhar">Acompanhar candidatura <ArrowRight size={16} /></Link>
-                        </div>
-                      </div>
-                    )}
                   </form>
                 </section>
               )}
@@ -447,43 +351,6 @@ export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | 
           </section>
         )}
       </main>
-
-      <Dialog open={securityOpen} onOpenChange={(open) => { if (!isSubmitting) setSecurityOpen(open); }}>
-        <DialogContent className="application-security-dialog" showCloseButton={!isSubmitting}>
-          <DialogHeader className="application-security-dialog__header">
-            <DialogTitle>Verificação de segurança</DialogTitle>
-            <DialogDescription>Para confirmar que és humano, verifica o teu e-mail.</DialogDescription>
-          </DialogHeader>
-          <form className="application-security-dialog__form" onSubmit={handleVerifyAndSubmit}>
-            <label className="application-field">
-              <span>Código de verificação <b aria-hidden="true">*</b></span>
-              <input
-                name="codigo"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]{6}"
-                minLength={6}
-                maxLength={6}
-                placeholder="000000"
-                value={otpCode}
-                onChange={(event) => setOtpCode(event.currentTarget.value.replace(/\D/g, "").slice(0, 6))}
-                required
-                autoFocus
-              />
-            </label>
-            <p className="application-security-dialog__note">Enviámos um código de 6 dígitos para o teu e-mail. <span>({challengeEmail})</span></p>
-            {verificationError && <p className="application-service-state" role="alert">{verificationError}</p>}
-            {isSubmitting && <p className="application-form__hint" role="status">A verificar o código, a carregar o PDF e a enviar a candidatura…</p>}
-            <button className="button application-button" type="submit" disabled={isSubmitting || otpCode.length !== 6 || !curriculumIsValid}>
-              {isSubmitting ? "A verificar…" : "Verificar e enviar candidatura"} <ArrowRight size={16} />
-            </button>
-            <button className="application-security-dialog__resend" type="button" onClick={handleResendCode} disabled={isSubmitting}>
-              Não recebeste o código? Enviar novo código
-            </button>
-          </form>
-        </DialogContent>
-      </Dialog>
     </SiteLayout>
   );
 }

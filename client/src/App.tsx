@@ -6,8 +6,10 @@ import { Route, Switch, useLocation } from "wouter";
 import BackButton from "@/components/BackButton";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
+import { CandidatureFlowProvider } from "./contexts/CandidatureFlowContext";
 import ChurchProject from "./pages/ChurchProject";
 import CandidaturasPage from "./pages/CandidaturasPage";
+import CandidaturasVerificationPage from "./pages/CandidaturasVerificationPage";
 import AcompanharPage from "./pages/AcompanharPage";
 import HomePage from "./pages/HomePage";
 import {
@@ -59,6 +61,7 @@ function Router() {
         <Route path="/noticias" component={NewsPage} />
         <Route path="/orcamento" component={QuotePage} />
         <Route path="/contactos" component={ContactsPage} />
+        <Route path="/candidaturas/verificacao" component={CandidaturasVerificationPage} />
         <Route path="/candidaturas/processo">
           {() => <CandidaturasPage view="process" />}
         </Route>
@@ -107,7 +110,9 @@ function App() {
       <ThemeProvider defaultTheme="light">
         <TooltipProvider>
           <Toaster />
-          <Router />
+          <CandidatureFlowProvider>
+            <Router />
+          </CandidatureFlowProvider>
         </TooltipProvider>
       </ThemeProvider>
     </ErrorBoundary>
