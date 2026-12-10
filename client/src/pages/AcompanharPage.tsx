@@ -8,6 +8,7 @@ import { trpc } from "@/lib/trpc";
 
 type TrackedCandidature = {
   fotoUrl: string;
+  curriculoUrl: string | null;
   nome: string;
   email: string;
   telefone: string;
@@ -218,9 +219,14 @@ export default function AcompanharPage() {
                 <p>{candidate.mensagemAdmin || "Ainda não existe uma mensagem da equipa."}</p>
               </div>
               <div className="tracking-message tracking-message--candidate">
-                <h3><FileText size={16} />Mensagem / CV enviado</h3>
-                <p>{candidate.mensagem}</p>
+                <h3><FileText size={16} />Mensagem adicional</h3>
+                <p>{candidate.mensagem || "Não foi incluída mensagem adicional."}</p>
               </div>
+              {candidate.curriculoUrl && (
+                <a className="button application-button tracking-curriculum-link" href={candidate.curriculoUrl} target="_blank" rel="noopener noreferrer" type="application/pdf">
+                  <FileText size={16} /> Ver currículo PDF
+                </a>
+              )}
               <div className="tracking-actions">
                 <button className="button application-button" type="button" onClick={() => downloadReceipt(candidate, trackingCode)}><Download size={16} /> Descarregar comprovativo</button>
                 <Link className="button application-button application-button--outline" href="/candidaturas">Voltar às candidaturas <ArrowRight size={16} /></Link>

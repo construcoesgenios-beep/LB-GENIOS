@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { getPublicCandidatureConfig, lookupCandidature, submitCandidature } from "./candidaturas";
+import { getPublicCandidatureConfig, lookupCandidature, prepareCandidatureUpload, requestCandidatureEmailCode, submitCandidature } from "./candidaturas";
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { invokeLLM } from "./_core/llm";
@@ -30,13 +30,25 @@ const leadSchema = z.object({
 });
 
 const candidatureSchema = z.object({
+  challengeId: z.string().uuid(),
+  code: z.string().regex(/^\d{6}$/),
   nome: z.string().trim().min(2).max(150),
   email: z.string().trim().email().max(254),
   telefone: z.string().trim().min(6).max(40),
   area: z.string().trim().min(2).max(160),
-  mensagem: z.string().trim().min(1).max(5000),
+  mensagem: z.string().trim().max(1000).optional(),
   fotoDataUrl: z.string().max(2_900_000),
+  curriculoPath: z.string().min(1).max(512),
+});
+
+const candidatureEmailCodeRequestSchema = z.object({
+  email: z.string().trim().email().max(254),
   captchaToken: z.string().min(1).max(4096),
+});
+
+const candidatureEmailCodeVerifySchema = z.object({
+  challengeId: z.string().uuid(),
+  code: z.string().regex(/^\d{6}$/),
 });
 
 const candidatureLookupSchema = z.object({
@@ -98,6 +110,8 @@ export const appRouter = router({
   }),
   candidaturas: router({
     publicConfig: publicProcedure.query(() => getPublicCandidatureConfig()),
+    requestEmailCode: publicProcedure.input(candidatureEmailCodeRequestSchema).mutation(({ ctx, input }) => requestCandidatureEmailCode(input, getClientIp(ctx.req))),
+    verifyEmailCode: publicProcedure.input(candidatureEmailCodeVerifySchema).mutation(({ input }) => prepareCandidatureUpload(input)),
     submit: publicProcedure.input(candidatureSchema).mutation(({ ctx, input }) => submitCandidature(input, getClientIp(ctx.req))),
     lookup: publicProcedure.input(candidatureLookupSchema).mutation(({ ctx, input }) => lookupCandidature(input, getClientIp(ctx.req))),
   }),

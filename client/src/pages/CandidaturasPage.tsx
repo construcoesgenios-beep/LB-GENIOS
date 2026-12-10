@@ -1,8 +1,9 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Building2, Check, ChevronRight, FileText, HardHat, Mail, Ruler, Upload } from "lucide-react";
 import { Link } from "wouter";
 import { SiteLayout } from "@/components/SiteChrome";
 import TurnstileCaptcha, { type TurnstileCaptchaHandle } from "@/components/TurnstileCaptcha";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { trpc } from "@/lib/trpc";
 
 type AreaId = "obra" | "tecnica" | "escritorio";
@@ -13,6 +14,14 @@ type ApplicationArea = {
   description: string;
   roles: string[];
   Icon: typeof HardHat;
+};
+
+type CandidateDraft = {
+  nome: string;
+  email: string;
+  telefone: string;
+  area: string;
+  mensagem: string;
 };
 
 const AREAS: ApplicationArea[] = [
@@ -41,6 +50,7 @@ const AREAS: ApplicationArea[] = [
 
 const ALLOWED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+const MAX_CURRICULUM_BYTES = 5 * 1024 * 1024;
 
 function readAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -51,21 +61,39 @@ function readAsDataUrl(file: File): Promise<string> {
   });
 }
 
+function isPdfFile(file: File): boolean {
+  const hasPdfExtension = file.name.toLowerCase().endsWith(".pdf");
+  const hasPdfMime = file.type === "application/pdf" || file.type === "";
+  return hasPdfExtension && hasPdfMime;
+}
+
 export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | "process" }) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [areaId, setAreaId] = useState<AreaId | null>(null);
   const [role, setRole] = useState<string | null>(null);
   const [photo, setPhoto] = useState<File | null>(null);
+  const [curriculum, setCurriculum] = useState<File | null>(null);
+  const [curriculumError, setCurriculumError] = useState("");
+  const [isDraggingCurriculum, setIsDraggingCurriculum] = useState(false);
   const [captchaResetKey, setCaptchaResetKey] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState("");
+  const [securityOpen, setSecurityOpen] = useState(false);
+  const [challengeId, setChallengeId] = useState("");
+  const [challengeEmail, setChallengeEmail] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [verificationError, setVerificationError] = useState("");
+  const [pendingCandidate, setPendingCandidate] = useState<CandidateDraft | null>(null);
+  const [submission, setSubmission] = useState<{ name: string; role: string; code: string; candidateEmailSent: boolean; adminEmailSent: boolean } | null>(null);
   const captchaRef = useRef<TurnstileCaptchaHandle | null>(null);
   const submissionLock = useRef(false);
-  const [submission, setSubmission] = useState<{ name: string; role: string; code: string; candidateEmailSent: boolean; adminEmailSent: boolean } | null>(null);
   const selectedArea = AREAS.find((area) => area.id === areaId);
   const configQuery = trpc.candidaturas.publicConfig.useQuery(undefined, { enabled: view === "process", staleTime: 60_000 });
+  const requestCodeMutation = trpc.candidaturas.requestEmailCode.useMutation();
+  const verifyCodeMutation = trpc.candidaturas.verifyEmailCode.useMutation();
   const submitMutation = trpc.candidaturas.submit.useMutation();
   const photoIsValid = Boolean(photo && photo.size <= MAX_PHOTO_BYTES && ALLOWED_PHOTO_TYPES.includes(photo.type));
+  const curriculumIsValid = Boolean(curriculum && curriculum.size > 0 && curriculum.size <= MAX_CURRICULUM_BYTES && isPdfFile(curriculum));
 
   const goBack = () => {
     setSubmissionError("");
@@ -95,41 +123,147 @@ export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | 
     }
   };
 
+  const acceptCurriculum = (selected: File | null, input?: HTMLInputElement) => {
+    setCurriculumError("");
+    setSubmission(null);
+    if (!selected) {
+      setCurriculum(null);
+      return;
+    }
+    if (!isPdfFile(selected)) {
+      setCurriculum(null);
+      setCurriculumError("Só é permitido ficheiro PDF.");
+      if (input) input.value = "";
+      return;
+    }
+    if (selected.size > MAX_CURRICULUM_BYTES) {
+      setCurriculum(null);
+      setCurriculumError("O currículo PDF não pode exceder 5 MB.");
+      if (input) input.value = "";
+      return;
+    }
+    if (selected.size === 0) {
+      setCurriculum(null);
+      setCurriculumError("O ficheiro PDF está vazio. Escolha outro ficheiro.");
+      if (input) input.value = "";
+      return;
+    }
+    setCurriculum(selected);
+  };
+
+  const handleCurriculumChange = (event: ChangeEvent<HTMLInputElement>) => {
+    acceptCurriculum(event.currentTarget.files?.[0] ?? null, event.currentTarget);
+  };
+
+  const handleCurriculumDrop = (event: DragEvent<HTMLLabelElement>) => {
+    event.preventDefault();
+    setIsDraggingCurriculum(false);
+    acceptCurriculum(event.dataTransfer.files?.[0] ?? null);
+  };
+
+  const requestEmailCode = async (candidate: CandidateDraft) => {
+    const captchaToken = await captchaRef.current?.execute();
+    if (!captchaToken) throw new Error("A verificação anti-robô não devolveu um token válido. Tente novamente.");
+    const result = await requestCodeMutation.mutateAsync({ email: candidate.email, captchaToken });
+    setPendingCandidate(candidate);
+    setChallengeId(result.challengeId);
+    setChallengeEmail(candidate.email);
+    setOtpCode("");
+    setVerificationError("");
+    setSecurityOpen(true);
+    setCaptchaResetKey((current) => current + 1);
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (submissionLock.current || !selectedArea || !role || !photo || !photoIsValid || !configQuery.data?.submitAvailable) return;
-
+    if (submissionLock.current || !selectedArea || !role || !photoIsValid || !curriculumIsValid || !configQuery.data?.submitAvailable) return;
     const form = event.currentTarget;
     if (!form.reportValidity()) return;
     const values = new FormData(form);
+    const candidate: CandidateDraft = {
+      nome: String(values.get("nome") ?? "").trim(),
+      email: String(values.get("email") ?? "").trim(),
+      telefone: String(values.get("telefone") ?? "").trim(),
+      area: `${selectedArea.title} / ${role}`,
+      mensagem: String(values.get("mensagem") ?? "").trim(),
+    };
     submissionLock.current = true;
     setIsSubmitting(true);
     setSubmissionError("");
+    requestCodeMutation.reset();
+    try {
+      await requestEmailCode(candidate);
+    } catch (error) {
+      setSubmissionError(error instanceof Error ? error.message : "Não foi possível enviar o código. Tente novamente.");
+      setCaptchaResetKey((current) => current + 1);
+    } finally {
+      submissionLock.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResendCode = async () => {
+    if (!pendingCandidate || submissionLock.current) return;
+    submissionLock.current = true;
+    setIsSubmitting(true);
+    setVerificationError("");
+    requestCodeMutation.reset();
+    try {
+      await requestEmailCode(pendingCandidate);
+    } catch (error) {
+      setVerificationError(error instanceof Error ? error.message : "Não foi possível enviar um novo código. Tente novamente.");
+      setCaptchaResetKey((current) => current + 1);
+    } finally {
+      submissionLock.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleVerifyAndSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submissionLock.current || !challengeId || !pendingCandidate || !photo || !curriculum || !curriculumIsValid) return;
+    const form = event.currentTarget;
+    if (!form.reportValidity()) return;
+    if (pendingCandidate.email.trim().toLowerCase() !== challengeEmail.trim().toLowerCase()) {
+      setVerificationError("O email da candidatura mudou. Feche esta janela e peça um novo código.");
+      return;
+    }
+    submissionLock.current = true;
+    setIsSubmitting(true);
+    setVerificationError("");
+    verifyCodeMutation.reset();
     submitMutation.reset();
     try {
+      const upload = await verifyCodeMutation.mutateAsync({ challengeId, code: otpCode });
+      const uploadResponse = await fetch(upload.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": "application/pdf", "x-upsert": "true" },
+        body: curriculum,
+      });
+      if (!uploadResponse.ok) throw new Error("Não foi possível carregar o currículo PDF. Tente novamente.");
       const fotoDataUrl = await readAsDataUrl(photo);
-      const captchaToken = await captchaRef.current?.execute();
-      if (!captchaToken) throw new Error("A verificação anti-robô não devolveu um token válido. Tente novamente.");
       const result = await submitMutation.mutateAsync({
-        nome: String(values.get("nome") ?? "").trim(),
-        email: String(values.get("email") ?? "").trim(),
-        telefone: String(values.get("telefone") ?? "").trim(),
-        area: `${selectedArea.title} / ${role}`,
-        mensagem: String(values.get("mensagem") ?? "").trim(),
+        challengeId,
+        code: otpCode,
+        nome: pendingCandidate.nome,
+        email: pendingCandidate.email,
+        telefone: pendingCandidate.telefone,
+        area: pendingCandidate.area,
+        mensagem: pendingCandidate.mensagem,
         fotoDataUrl,
-        captchaToken,
+        curriculoPath: upload.path,
       });
       setSubmission({
-        name: String(values.get("nome") ?? "").trim(),
-        role,
+        name: pendingCandidate.nome,
+        role: pendingCandidate.area.split(" / ").slice(1).join(" / "),
         code: result.code,
         candidateEmailSent: result.candidateEmailSent,
         adminEmailSent: result.adminEmailSent,
       });
-      setCaptchaResetKey((current) => current + 1);
+      setSecurityOpen(false);
+      setOtpCode("");
     } catch (error) {
-      setSubmissionError(error instanceof Error ? error.message : "Não foi possível enviar a candidatura. Tente novamente.");
-      setCaptchaResetKey((current) => current + 1);
+      setVerificationError(error instanceof Error ? error.message : "Não foi possível verificar e enviar a candidatura. Tente novamente.");
     } finally {
       submissionLock.current = false;
       setIsSubmitting(false);
@@ -249,30 +383,41 @@ export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | 
                     </div>
 
                     <div className="application-form__section">
-                      <h3><span>02</span>Fotografia e experiência</h3>
+                      <h3><span>02</span>Fotografia e currículo</h3>
                       <label className="application-upload application-upload--photo">
                         <span className="application-upload__label">Foto <b aria-hidden="true">*</b></span>
                         <span className="application-upload__control"><Upload size={17} /><span>{photo?.name ?? "Escolher fotografia"}</span><small>JPG, PNG ou WebP · até 2 MB</small></span>
                         <input name="foto" type="file" accept="image/jpeg,image/png,image/webp" required onChange={handlePhotoChange} />
                       </label>
-                      <label className="application-field application-field--full">
-                        <span>Mensagem / CV <b aria-hidden="true">*</b></span>
-                        <textarea name="mensagem" rows={6} maxLength={5000} required placeholder="Cole o seu CV ou descreva a sua experiência, qualificações e disponibilidade." />
+                      <label
+                        className={`application-upload application-upload--curriculum${isDraggingCurriculum ? " is-dragging" : ""}`}
+                        onDragOver={(event) => { event.preventDefault(); setIsDraggingCurriculum(true); }}
+                        onDragLeave={() => setIsDraggingCurriculum(false)}
+                        onDrop={handleCurriculumDrop}
+                      >
+                        <span className="application-upload__label">Currículo / CV <b aria-hidden="true">*</b></span>
+                        <span className="application-upload__control"><FileText size={17} /><span>{curriculum?.name ?? "Escolher ficheiro"}</span><small>PDF · até 5 MB</small></span>
+                        <input name="curriculo" type="file" accept=".pdf,application/pdf" required onChange={handleCurriculumChange} />
                       </label>
-                      <p className="application-privacy-note"><FileText size={15} /> A fotografia é guardada num espaço privado. Só a equipa autorizada pode aceder aos dados da candidatura.</p>
+                      {curriculumError && <p className="application-service-state" role="alert">{curriculumError}</p>}
+                      <label className="application-field application-field--full">
+                        <span>Mensagem (opcional)</span>
+                        <textarea name="mensagem" rows={2} maxLength={1000} placeholder="Escreva uma nota breve, se desejar." />
+                      </label>
+                      <p className="application-privacy-note"><FileText size={15} /> A fotografia e o currículo são guardados num espaço privado. Só a equipa autorizada pode aceder aos documentos da candidatura.</p>
                     </div>
 
                     {configQuery.data?.submitAvailable && (
                       <TurnstileCaptcha ref={captchaRef} siteKey={configQuery.data.captchaSiteKey} action="candidature_submit" resetKey={captchaResetKey} executeOnDemand />
                     )}
                     {submissionError && <p className="application-service-state" role="alert">{submissionError}</p>}
-                    {isSubmitting && <p className="application-form__hint" role="status">A validar a verificação anti-robô e a enviar a candidatura…</p>}
+                    {isSubmitting && !securityOpen && <p className="application-form__hint" role="status">A validar a verificação anti-robô e a enviar um código para o seu email…</p>}
 
                     <div className="application-submit-row">
-                      <button className="button application-button" type="submit" disabled={isSubmitting || Boolean(submission) || !configQuery.data?.submitAvailable || !photoIsValid}>
-                        {isSubmitting ? "A validar e enviar…" : "Enviar candidatura"} <ArrowRight size={16} />
+                      <button className="button application-button" type="submit" disabled={isSubmitting || Boolean(submission) || !configQuery.data?.submitAvailable || !photoIsValid || !curriculumIsValid}>
+                        {isSubmitting ? "A preparar verificação…" : "Enviar candidatura"} <ArrowRight size={16} />
                       </button>
-                      <span>A verificação anti-robô é executada ao clicar em enviar.</span>
+                      <span>A verificação anti-robô é executada ao iniciar o envio.</span>
                     </div>
 
                     {submission && (
@@ -302,6 +447,43 @@ export default function CandidaturasPage({ view = "cover" }: { view?: "cover" | 
           </section>
         )}
       </main>
+
+      <Dialog open={securityOpen} onOpenChange={(open) => { if (!isSubmitting) setSecurityOpen(open); }}>
+        <DialogContent className="application-security-dialog" showCloseButton={!isSubmitting}>
+          <DialogHeader className="application-security-dialog__header">
+            <DialogTitle>Verificação de segurança</DialogTitle>
+            <DialogDescription>Para confirmar que és humano, verifica o teu e-mail.</DialogDescription>
+          </DialogHeader>
+          <form className="application-security-dialog__form" onSubmit={handleVerifyAndSubmit}>
+            <label className="application-field">
+              <span>Código de verificação <b aria-hidden="true">*</b></span>
+              <input
+                name="codigo"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                minLength={6}
+                maxLength={6}
+                placeholder="000000"
+                value={otpCode}
+                onChange={(event) => setOtpCode(event.currentTarget.value.replace(/\D/g, "").slice(0, 6))}
+                required
+                autoFocus
+              />
+            </label>
+            <p className="application-security-dialog__note">Enviámos um código de 6 dígitos para o teu e-mail. <span>({challengeEmail})</span></p>
+            {verificationError && <p className="application-service-state" role="alert">{verificationError}</p>}
+            {isSubmitting && <p className="application-form__hint" role="status">A verificar o código, a carregar o PDF e a enviar a candidatura…</p>}
+            <button className="button application-button" type="submit" disabled={isSubmitting || otpCode.length !== 6 || !curriculumIsValid}>
+              {isSubmitting ? "A verificar…" : "Verificar e enviar candidatura"} <ArrowRight size={16} />
+            </button>
+            <button className="application-security-dialog__resend" type="button" onClick={handleResendCode} disabled={isSubmitting}>
+              Não recebeste o código? Enviar novo código
+            </button>
+          </form>
+        </DialogContent>
+      </Dialog>
     </SiteLayout>
   );
 }

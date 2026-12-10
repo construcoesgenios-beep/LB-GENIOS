@@ -1,8 +1,11 @@
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 
 const PHOTO_BUCKET = "candidaturas-private";
 const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+const CURRICULUM_MAX_BYTES = 5 * 1024 * 1024;
+const EMAIL_CODE_TTL_MS = 10 * 60 * 1000;
+const VERIFIED_UPLOAD_TTL_MS = 15 * 60 * 1000;
 const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const RESEND_EMAILS_URL = "https://api.resend.com/emails";
 const LOOKUP_LIMIT = 8;
@@ -12,17 +15,32 @@ const SUBMISSION_WINDOW_MS = 60 * 60 * 1000;
 
 type Photo = { bytes: Buffer; mimeType: "image/jpeg" | "image/png" | "image/webp"; extension: "jpg" | "png" | "webp" };
 type CandidatureInput = {
+  challengeId: string;
+  code: string;
   nome: string;
   email: string;
   telefone: string;
   area: string;
-  mensagem: string;
+  mensagem?: string;
   fotoDataUrl: string;
-  captchaToken: string;
+  curriculoPath: string;
+};
+type EmailVerificationInput = { email: string; captchaToken: string };
+type EmailVerificationRecord = {
+  id: string;
+  email: string;
+  code_hash: string;
+  expires_at: string;
+  attempts: number;
+  verified_at: string | null;
+  consumed_at: string | null;
+  curriculo_path: string | null;
+  created_at: string;
 };
 type CandidatureRecord = {
   id: string;
   foto_url: string;
+  curriculo_url?: string | null;
   nome: string;
   email: string;
   telefone: string;
@@ -84,6 +102,18 @@ export function codeMatchesHash(code: string, expectedHash: string): boolean {
   } catch {
     return false;
   }
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+function hashEmailVerificationCode(challengeId: string, email: string, code: string): string {
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  if (!secret) failUnavailable();
+  return createHmac("sha256", secret).update(`${challengeId}\0${email}\0${code}`, "utf8").digest("hex");
+}
+
+function emailVerificationCodeMatches(code: string, record: EmailVerificationRecord): boolean {
+  const actual = Buffer.from(hashEmailVerificationCode(record.id, record.email, code), "hex");
+  const expected = Buffer.from(record.code_hash, "hex");
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
@@ -165,6 +195,34 @@ async function uploadPrivatePhoto(config: SupabaseConfig, photo: Photo, objectPa
   if (!response.ok) throw new Error(`Supabase Storage upload failed (${response.status})`);
 }
 
+async function createSignedCurriculumUploadUrl(config: SupabaseConfig, objectPath: string): Promise<string> {
+  const response = await fetch(`${config.url}/storage/v1/object/upload/sign/${PHOTO_BUCKET}/${encodedStoragePath(objectPath)}`, {
+    method: "POST",
+    headers: supabaseHeaders(config, { "Content-Type": "application/json" }),
+    body: JSON.stringify({ upsert: true }),
+  });
+  if (!response.ok) throw new Error(`Supabase signed upload creation failed (${response.status})`);
+  const signed = await response.json() as { token?: string; url?: string };
+  const token = signed.token || (signed.url ? new URL(signed.url, `${config.url}/storage/v1/`).searchParams.get("token") || undefined : undefined);
+  if (!token) throw new Error("Supabase did not return a signed upload token");
+  const query = new URLSearchParams({ token });
+  return `${config.url}/storage/v1/object/upload/sign/${PHOTO_BUCKET}/${encodedStoragePath(objectPath)}?${query.toString()}`;
+}
+
+async function createSignedReadUrl(config: SupabaseConfig, objectPath: string): Promise<string> {
+  const response = await fetch(`${config.url}/storage/v1/object/sign/${PHOTO_BUCKET}/${encodedStoragePath(objectPath)}`, {
+    method: "POST",
+    headers: supabaseHeaders(config, { "Content-Type": "application/json" }),
+    body: JSON.stringify({ expiresIn: 600 }),
+  });
+  if (!response.ok) throw new Error(`Supabase signed URL failed (${response.status})`);
+  const signed = await response.json() as { signedURL?: string };
+  if (!signed.signedURL) throw new Error("Supabase did not return a signed URL");
+  return signed.signedURL.startsWith("/")
+    ? `${config.url}/storage/v1${signed.signedURL}`
+    : new URL(signed.signedURL, `${config.url}/storage/v1/`).toString();
+}
+
 async function deletePrivatePhoto(config: SupabaseConfig, objectPath: string): Promise<void> {
   try {
     await fetch(`${config.url}/storage/v1/object/${PHOTO_BUCKET}/${encodedStoragePath(objectPath)}`, {
@@ -209,8 +267,156 @@ async function sendResendEmail(input: {
   }
 }
 
+async function getEmailVerification(config: SupabaseConfig, id: string): Promise<EmailVerificationRecord | null> {
+  const url = new URL(`${config.url}/rest/v1/candidatura_email_verifications`);
+  url.searchParams.set("select", "id,email,code_hash,expires_at,attempts,verified_at,consumed_at,curriculo_path,created_at");
+  url.searchParams.set("id", `eq.${id}`);
+  url.searchParams.set("limit", "1");
+  const response = await fetch(url, { headers: supabaseHeaders(config) });
+  if (!response.ok) throw new Error(`Supabase email verification lookup failed (${response.status})`);
+  const rows = await response.json() as EmailVerificationRecord[];
+  return rows[0] ?? null;
+}
+
+async function patchEmailVerification(config: SupabaseConfig, id: string, filters: Record<string, string>, patch: Record<string, unknown>): Promise<EmailVerificationRecord[]> {
+  const url = new URL(`${config.url}/rest/v1/candidatura_email_verifications`);
+  url.searchParams.set("id", `eq.${id}`);
+  for (const [key, value] of Object.entries(filters)) url.searchParams.set(key, value);
+  const response = await fetch(url, {
+    method: "PATCH",
+    headers: supabaseHeaders(config, { "Content-Type": "application/json", Prefer: "return=representation" }),
+    body: JSON.stringify(patch),
+  });
+  if (!response.ok) throw new Error(`Supabase email verification update failed (${response.status})`);
+  return await response.json() as EmailVerificationRecord[];
+}
+
+async function recentEmailCodeCount(config: SupabaseConfig, email: string, after: string): Promise<number> {
+  const url = new URL(`${config.url}/rest/v1/candidature_email_verifications`);
+  url.searchParams.set("select", "id");
+  url.searchParams.set("email", `eq.${email}`);
+  url.searchParams.set("created_at", `gte.${after}`);
+  url.searchParams.set("limit", "4");
+  const response = await fetch(url, { headers: supabaseHeaders(config) });
+  if (!response.ok) throw new Error(`Supabase email verification rate check failed (${response.status})`);
+  const rows = await response.json() as { id: string }[];
+  return rows.length;
+}
+
+export async function requestCandidatureEmailCode(input: EmailVerificationInput, clientIp?: string): Promise<{ challengeId: string }> {
+  const publicConfig = getPublicCandidatureConfig();
+  if (!publicConfig.submitAvailable) failUnavailable();
+  const supabase = getSupabaseConfig();
+  const resendKey = process.env.RESEND_API_KEY;
+  if (!resendKey) failUnavailable();
+
+  const email = input.email.trim().toLowerCase();
+  incrementRateLimit(`email-code:${ipKey(clientIp)}:${createHash("sha256").update(email).digest("hex")}`, 3, EMAIL_CODE_TTL_MS);
+  await verifyTurnstile(input.captchaToken, clientIp, "candidature_submit");
+  const now = new Date();
+  const recent = await recentEmailCodeCount(supabase, email, new Date(now.getTime() - EMAIL_CODE_TTL_MS).toISOString());
+  if (recent >= 3) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Já foram enviados vários códigos para este email. Aguarde alguns minutos e tente novamente." });
+
+  const invalidateUrl = new URL(`${supabase.url}/rest/v1/candidatura_email_verifications`);
+  invalidateUrl.searchParams.set("email", `eq.${email}`);
+  invalidateUrl.searchParams.set("consumed_at", "is.null");
+  invalidateUrl.searchParams.set("expires_at", `gt.${now.toISOString()}`);
+  const invalidated = await fetch(invalidateUrl, {
+    method: "PATCH",
+    headers: supabaseHeaders(supabase, { "Content-Type": "application/json" }),
+    body: JSON.stringify({ consumed_at: now.toISOString() }),
+  });
+  if (!invalidated.ok) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Não foi possível iniciar a verificação por email. Tente novamente." });
+
+  const challengeId = randomUUID();
+  const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
+  const expiresAt = new Date(now.getTime() + EMAIL_CODE_TTL_MS).toISOString();
+  const insert = await fetch(`${supabase.url}/rest/v1/candidatura_email_verifications`, {
+    method: "POST",
+    headers: supabaseHeaders(supabase, { "Content-Type": "application/json", Prefer: "return=minimal" }),
+    body: JSON.stringify({ id: challengeId, email, code_hash: hashEmailVerificationCode(challengeId, email, code), expires_at: expiresAt }),
+  });
+  if (!insert.ok) {
+    console.error(`[Candidaturas] Could not store an email verification challenge (HTTP ${insert.status}).`);
+    throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Não foi possível iniciar a verificação por email. Tente novamente." });
+  }
+
+  const sent = await sendResendEmail({
+    apiKey: resendKey,
+    to: email,
+    subject: "Código de verificação — LB Gênios",
+    text: `O seu código de verificação da candidatura é ${code}.\n\nO código é válido durante 10 minutos. Se não pediu uma candidatura, ignore esta mensagem.\n\nLB Gênios`,
+    html: `<p>O seu código de verificação da candidatura é:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p><p>O código é válido durante 10 minutos. Se não pediu uma candidatura, ignore esta mensagem.</p><p>LB Gênios</p>`,
+  });
+  if (!sent) {
+    const deleteUrl = new URL(`${supabase.url}/rest/v1/candidatura_email_verifications`);
+    deleteUrl.searchParams.set("id", `eq.${challengeId}`);
+    await fetch(deleteUrl, { method: "DELETE", headers: supabaseHeaders(supabase) });
+    throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Não foi possível enviar o código para o seu email. Verifique o endereço e tente novamente." });
+  }
+  return { challengeId };
+}
+
+export async function prepareCandidatureUpload(input: { challengeId: string; code: string }): Promise<{ uploadUrl: string; path: string }> {
+  const supabase = getSupabaseConfig();
+  const record = await getEmailVerification(supabase, input.challengeId);
+  if (!record || record.consumed_at) throw new TRPCError({ code: "BAD_REQUEST", message: "Este código já não está activo. Peça um novo código de verificação." });
+  if (record.attempts >= 5) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Foram feitas demasiadas tentativas. Peça um novo código de verificação." });
+
+  const now = Date.now();
+  const issueExpired = now > new Date(record.expires_at).getTime();
+  const verifiedExpired = record.verified_at && now - new Date(record.verified_at).getTime() > VERIFIED_UPLOAD_TTL_MS;
+  if ((!record.verified_at && issueExpired) || verifiedExpired) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "O código expirou. Peça um novo código de verificação." });
+  }
+
+  if (!emailVerificationCodeMatches(input.code, record)) {
+    try {
+      const updated = await patchEmailVerification(supabase, record.id, { attempts: `eq.${record.attempts}`, consumed_at: "is.null" }, { attempts: record.attempts + 1 });
+      if (!updated.length) throw new Error("Verification attempt was not recorded");
+    } catch {
+      throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Não foi possível validar o código neste momento. Tente novamente." });
+    }
+    throw new TRPCError({ code: "BAD_REQUEST", message: "O código de verificação está incorrecto. Confirme os seis dígitos e tente novamente." });
+  }
+
+  const path = record.curriculo_path || `curriculos/${new Date().toISOString().slice(0, 10)}/${record.id}-${randomUUID()}.pdf`;
+  if (!record.verified_at || !record.curriculo_path) {
+    const updated = await patchEmailVerification(supabase, record.id, { consumed_at: "is.null", attempts: `eq.${record.attempts}` }, {
+      verified_at: record.verified_at || new Date().toISOString(),
+      curriculo_path: path,
+    });
+    if (!updated.length) throw new TRPCError({ code: "BAD_REQUEST", message: "A verificação expirou. Peça um novo código e tente novamente." });
+  }
+
+  try {
+    return { uploadUrl: await createSignedCurriculumUploadUrl(supabase, path), path };
+  } catch (error) {
+    console.error("[Candidaturas] Could not create a signed CV upload URL.", error instanceof Error ? error.message : "Unknown error");
+    throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Não foi possível preparar o envio do currículo PDF. Tente novamente." });
+  }
+}
+
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character] as string);
+}
+
+async function validateStoredCurriculum(config: SupabaseConfig, objectPath: string): Promise<void> {
+  const response = await fetch(`${config.url}/storage/v1/object/${PHOTO_BUCKET}/${encodedStoragePath(objectPath)}`, {
+    headers: supabaseHeaders(config),
+  });
+  if (!response.ok) throw new TRPCError({ code: "BAD_REQUEST", message: "O currículo PDF não foi carregado. Tente novamente." });
+  const bytes = Buffer.from(await response.arrayBuffer());
+  validateCurriculumPdfBytes(bytes);
+}
+
+export function validateCurriculumPdfBytes(bytes: Buffer): void {
+  if (bytes.length > CURRICULUM_MAX_BYTES) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "O currículo PDF não pode exceder 5 MB." });
+  }
+  if (bytes.length < 5 || bytes.subarray(0, 5).toString("ascii") !== "%PDF-") {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Só é permitido ficheiro PDF." });
+  }
 }
 
 export async function submitCandidature(input: CandidatureInput, clientIp?: string): Promise<{ code: string; candidateEmailSent: boolean; adminEmailSent: boolean; createdAt: string }> {
@@ -221,30 +427,50 @@ export async function submitCandidature(input: CandidatureInput, clientIp?: stri
   if (!resendKey) failUnavailable();
 
   incrementRateLimit(`submit:${ipKey(clientIp)}`, SUBMISSION_LIMIT, SUBMISSION_WINDOW_MS);
-  await verifyTurnstile(input.captchaToken, clientIp, "candidature_submit");
+  const verification = await getEmailVerification(supabase, input.challengeId);
+  if (!verification || verification.consumed_at || !verification.verified_at || !verification.curriculo_path) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Confirme o código de seis dígitos antes de enviar a candidatura." });
+  }
+  if (verification.email !== input.email.trim().toLowerCase() || verification.curriculo_path !== input.curriculoPath) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Os dados não correspondem à verificação de email. Recomece a verificação." });
+  }
+  if (Date.now() - new Date(verification.verified_at).getTime() > VERIFIED_UPLOAD_TTL_MS) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "A verificação expirou. Peça um novo código e tente novamente." });
+  }
+  if (!emailVerificationCodeMatches(input.code, verification)) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "O código de verificação está incorrecto. Confirme os seis dígitos e tente novamente." });
+  }
 
   const photo = parsePhotoDataUrl(input.fotoDataUrl);
-  const email = input.email.trim().toLowerCase();
+  await validateStoredCurriculum(supabase, verification.curriculo_path);
+  const consumed = await patchEmailVerification(supabase, verification.id, {
+    consumed_at: "is.null",
+    verified_at: "not.is.null",
+    curriculo_path: `eq.${verification.curriculo_path}`,
+  }, { consumed_at: new Date().toISOString() });
+  if (!consumed.length) throw new TRPCError({ code: "CONFLICT", message: "Esta candidatura já foi enviada. Não é necessário submetê-la novamente." });
+
+  const email = verification.email;
   const nome = input.nome.trim().replace(/\s+/g, " ");
   const telefone = input.telefone.trim();
   const area = input.area.trim().replace(/\s+/g, " ");
-  const mensagem = input.mensagem.trim();
-  const objectPath = `${new Date().toISOString().slice(0, 10)}/${randomUUID()}.${photo.extension}`;
-  await uploadPrivatePhoto(supabase, photo, objectPath);
-
+  const mensagem = input.mensagem?.trim() || "";
+  const photoPath = `${new Date().toISOString().slice(0, 10)}/${randomUUID()}.${photo.extension}`;
   let record: CandidatureRecord | null = null;
-  let code = "";
+  let trackingCode = "";
   try {
+    await uploadPrivatePhoto(supabase, photo, photoPath);
     for (let attempt = 0; attempt < 4; attempt += 1) {
-      code = generateTrackingCode();
+      trackingCode = generateTrackingCode();
       const row = {
-        foto_url: objectPath,
+        foto_url: photoPath,
+        curriculo_url: verification.curriculo_path,
         nome,
         email,
         telefone,
         area,
         mensagem,
-        codigo: hashTrackingCode(code),
+        codigo: hashTrackingCode(trackingCode),
         status: "pendente",
       };
       const response = await fetch(`${supabase.url}/rest/v1/candidaturas`, {
@@ -261,7 +487,8 @@ export async function submitCandidature(input: CandidatureInput, clientIp?: stri
     }
     if (!record) throw new Error("Could not allocate a unique tracking code");
   } catch (error) {
-    await deletePrivatePhoto(supabase, objectPath);
+    await deletePrivatePhoto(supabase, photoPath);
+    try { await patchEmailVerification(supabase, verification.id, { consumed_at: "not.is.null" }, { consumed_at: null }); } catch { /* retry remains available only if cleanup succeeds */ }
     console.error("[Candidaturas] Supabase submission failed.", error instanceof Error ? error.message : "Unknown error");
     throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Não foi possível guardar a candidatura. Verifique os dados e tente novamente." });
   }
@@ -270,36 +497,31 @@ export async function submitCandidature(input: CandidatureInput, clientIp?: stri
   const trackingUrl = "https://lbgenios.online/acompanhar";
   const safeName = escapeHtml(nome);
   const safeArea = escapeHtml(area);
-  const safeMessage = escapeHtml(mensagem).replace(/\n/g, "<br>");
+  const safeMessage = escapeHtml(mensagem || "—").replace(/\n/g, "<br>");
   const candidateEmail = await sendResendEmail({
     apiKey: resendKey,
     to: email,
     subject: "Candidatura recebida — LB Gênios",
-    text: `Olá ${nome},\n\nRecebemos a sua candidatura para ${area}.\n\nCódigo de acompanhamento: ${code}\nAcompanhe o estado em: ${trackingUrl}\n\nGuarde este código. Para consultar a candidatura, terá de indicar o mesmo email e código.\n\nLB Gênios`,
-    html: `<p>Olá ${safeName},</p><p>Recebemos a sua candidatura para <strong>${safeArea}</strong>.</p><p><strong>Código de acompanhamento:</strong> ${code}</p><p><a href="${trackingUrl}">Acompanhar candidatura</a></p><p>Guarde este código. Para consultar a candidatura, terá de indicar o mesmo email e código.</p><p>LB Gênios</p>`,
+    text: `Olá ${nome},\n\nRecebemos a sua candidatura para ${area}.\n\nCódigo de acompanhamento: ${trackingCode}\nAcompanhe o estado e consulte os seus documentos em: ${trackingUrl}\n\nGuarde este código. Para consultar a candidatura, terá de indicar o mesmo email e código.\n\nLB Gênios`,
+    html: `<p>Olá ${safeName},</p><p>Recebemos a sua candidatura para <strong>${safeArea}</strong>.</p><p><strong>Código de acompanhamento:</strong> ${trackingCode}</p><p><a href="${trackingUrl}">Acompanhar candidatura e consultar documentos</a></p><p>Guarde este código. Para consultar a candidatura, terá de indicar o mesmo email e código.</p><p>LB Gênios</p>`,
   });
 
-  const adminEmail = "contacto@lbgenios.online";
   const adminEmailSent = await sendResendEmail({
     apiKey: resendKey,
-    to: adminEmail,
+    to: "contacto@lbgenios.online",
     subject: `Nova candidatura — ${nome}`,
-    text: `Nova candidatura recebida em ${date}.\n\nNome: ${nome}\nEmail: ${email}\nTelefone: ${telefone}\nÁrea/Função: ${area}\n\nMensagem / CV:\n${mensagem}\n\nA fotografia está anexada a este email.\n\nAcesso protegido à candidatura: ${trackingUrl}\nEmail: ${email}\nCódigo de acompanhamento: ${code}`,
-    html: `<p>Nova candidatura recebida em ${escapeHtml(date)}.</p><dl><dt><strong>Nome</strong></dt><dd>${safeName}</dd><dt><strong>Email</strong></dt><dd>${escapeHtml(email)}</dd><dt><strong>Telefone</strong></dt><dd>${escapeHtml(telefone)}</dd><dt><strong>Área/Função</strong></dt><dd>${safeArea}</dd></dl><p><strong>Mensagem / CV</strong><br>${safeMessage}</p><p>A fotografia está anexada a este email.</p><p><a href="${trackingUrl}">Acesso protegido à candidatura</a><br>Email: ${escapeHtml(email)}<br>Código de acompanhamento: ${code}</p>`,
+    text: `Nova candidatura recebida em ${date}.\n\nNome: ${nome}\nEmail: ${email}\nTelefone: ${telefone}\nÁrea/Função: ${area}\nMensagem: ${mensagem || "—"}\n\nA fotografia está anexada. O currículo PDF está disponível através do acompanhamento protegido: ${trackingUrl}\nEmail: ${email}\nCódigo de acompanhamento: ${trackingCode}`,
+    html: `<p>Nova candidatura recebida em ${escapeHtml(date)}.</p><dl><dt><strong>Nome</strong></dt><dd>${safeName}</dd><dt><strong>Email</strong></dt><dd>${escapeHtml(email)}</dd><dt><strong>Telefone</strong></dt><dd>${escapeHtml(telefone)}</dd><dt><strong>Área/Função</strong></dt><dd>${safeArea}</dd></dl><p><strong>Mensagem</strong><br>${safeMessage}</p><p>A fotografia está anexada. O currículo PDF está disponível pelo acompanhamento protegido.</p><p><a href="${trackingUrl}">Aceder à candidatura</a><br>Email: ${escapeHtml(email)}<br>Código de acompanhamento: ${trackingCode}</p>`,
     photo,
     photoFileName: `candidatura-${randomUUID()}.${photo.extension}`,
   });
 
-  return {
-    code,
-    candidateEmailSent: candidateEmail,
-    adminEmailSent,
-    createdAt: record.created_at || new Date().toISOString(),
-  };
+  return { code: trackingCode, candidateEmailSent: candidateEmail, adminEmailSent, createdAt: record.created_at || new Date().toISOString() };
 }
 
 export async function lookupCandidature(input: { email: string; code: string; captchaToken: string }, clientIp?: string): Promise<{
   fotoUrl: string;
+  curriculoUrl: string | null;
   nome: string;
   email: string;
   telefone: string;
@@ -318,7 +540,7 @@ export async function lookupCandidature(input: { email: string; code: string; ca
 
   const email = input.email.trim().toLowerCase();
   const url = new URL(`${supabase.url}/rest/v1/candidaturas`);
-  url.searchParams.set("select", "id,foto_url,nome,email,telefone,area,mensagem,codigo,status,created_at,mensagem_admin");
+  url.searchParams.set("select", "id,foto_url,curriculo_url,nome,email,telefone,area,mensagem,codigo,status,created_at,mensagem_admin");
   url.searchParams.set("email", `eq.${email}`);
   url.searchParams.set("limit", "50");
 
@@ -333,21 +555,12 @@ export async function lookupCandidature(input: { email: string; code: string; ca
     }
     if (!match) throw new TRPCError({ code: "NOT_FOUND", message: "Não foi possível localizar uma candidatura com estes dados." });
 
-    const signedResponse = await fetch(`${supabase.url}/storage/v1/object/sign/${PHOTO_BUCKET}/${encodedStoragePath(match.foto_url)}`, {
-      method: "POST",
-      headers: supabaseHeaders(supabase, { "Content-Type": "application/json" }),
-      body: JSON.stringify({ expiresIn: 600 }),
-    });
-    if (!signedResponse.ok) throw new Error(`Supabase signed URL failed (${signedResponse.status})`);
-    const signed = await signedResponse.json() as { signedURL?: string };
-    if (!signed.signedURL) throw new Error("Supabase did not return a signed URL");
-    const signedPath = signed.signedURL.startsWith("/")
-      ? `${supabase.url}/storage/v1${signed.signedURL}`
-      : new URL(signed.signedURL, `${supabase.url}/storage/v1/`).toString();
-    const fotoUrl = new URL(signedPath).toString();
+    const fotoUrl = await createSignedReadUrl(supabase, match.foto_url);
+    const curriculoUrl = match.curriculo_url ? await createSignedReadUrl(supabase, match.curriculo_url) : null;
 
     return {
       fotoUrl,
+      curriculoUrl,
       nome: match.nome,
       email: match.email,
       telefone: match.telefone,

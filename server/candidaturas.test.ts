@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codeMatchesHash, generateTrackingCode, hashTrackingCode, parsePhotoDataUrl } from "./candidaturas";
+import { codeMatchesHash, generateTrackingCode, hashTrackingCode, parsePhotoDataUrl, validateCurriculumPdfBytes } from "./candidaturas";
 
 describe("candidaturas security helpers", () => {
   it("gera códigos aleatórios no formato LB- seguido de 80 bits hexadecimais", () => {
@@ -33,5 +33,14 @@ describe("candidaturas security helpers", () => {
   it("rejeita conteúdo que não corresponde ao MIME declarado", () => {
     const fakeJpeg = Buffer.from("not-a-jpeg", "utf8");
     expect(() => parsePhotoDataUrl(`data:image/jpeg;base64,${fakeJpeg.toString("base64")}`)).toThrow(/conteúdo do ficheiro/i);
+  });
+
+  it("aceita um ficheiro cujo cabeçalho identifica um PDF", () => {
+    expect(() => validateCurriculumPdfBytes(Buffer.from("%PDF-1.7\nconteúdo", "ascii"))).not.toThrow();
+  });
+
+  it("rejeita formatos que não são PDF e PDFs acima de 5 MB", () => {
+    expect(() => validateCurriculumPdfBytes(Buffer.from("não é um PDF", "utf8"))).toThrow("Só é permitido ficheiro PDF.");
+    expect(() => validateCurriculumPdfBytes(Buffer.alloc(5 * 1024 * 1024 + 1, 0x25))).toThrow("O currículo PDF não pode exceder 5 MB.");
   });
 });
