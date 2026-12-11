@@ -4,7 +4,7 @@ import { TRPCError } from "@trpc/server";
 const PHOTO_BUCKET = "candidaturas-private";
 const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 const CURRICULUM_MAX_BYTES = 5 * 1024 * 1024;
-const EMAIL_CODE_TTL_MS = 10 * 60 * 1000;
+export const EMAIL_CODE_TTL_MS = 5 * 60 * 1000;
 const VERIFIED_UPLOAD_TTL_MS = 15 * 60 * 1000;
 const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const RESEND_EMAILS_URL = "https://api.resend.com/emails";
@@ -242,6 +242,7 @@ async function sendResendEmail(input: {
   html: string;
   photo?: Photo;
   photoFileName?: string;
+  from?: string;
 }): Promise<boolean> {
   const attachments = input.photo && input.photoFileName
     ? [{ filename: input.photoFileName, content: input.photo.bytes.toString("base64"), content_type: input.photo.mimeType }]
@@ -251,7 +252,7 @@ async function sendResendEmail(input: {
       method: "POST",
       headers: { Authorization: `Bearer ${input.apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: process.env.RESEND_FROM_EMAIL || "LB Gênios Candidaturas <recrutamento@lbgenios.online>",
+        from: input.from || process.env.RESEND_FROM_EMAIL || "LB Gênios Candidaturas <recrutamento@lbgenios.online>",
         to: [input.to],
         subject: input.subject,
         text: input.text,
@@ -344,9 +345,10 @@ export async function requestCandidatureEmailCode(input: EmailVerificationInput,
   const sent = await sendResendEmail({
     apiKey: resendKey,
     to: email,
-    subject: "Código de verificação — LB Gênios",
-    text: `O seu código de verificação da candidatura é ${code}.\n\nO código é válido durante 10 minutos. Se não pediu uma candidatura, ignore esta mensagem.\n\nLB Gênios`,
-    html: `<p>O seu código de verificação da candidatura é:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p><p>O código é válido durante 10 minutos. Se não pediu uma candidatura, ignore esta mensagem.</p><p>LB Gênios</p>`,
+    from: "LB Génios Construções <contacto@lbgenios.online>",
+    subject: "O teu código de verificação - LB Génios Construções",
+    text: `O teu código de verificação da candidatura é ${code}.\n\nO código expira em 5 minutos. Se não pediste uma candidatura, ignora esta mensagem.\n\nLB Génios Construções`,
+    html: `<p>O teu código de verificação da candidatura é:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p><p>O código expira em 5 minutos. Se não pediste uma candidatura, ignora esta mensagem.</p><p>LB Génios Construções</p>`,
   });
   if (!sent) {
     const deleteUrl = new URL(`${supabase.url}/rest/v1/candidatura_email_verifications`);
@@ -357,8 +359,9 @@ export async function requestCandidatureEmailCode(input: EmailVerificationInput,
   return { challengeId };
 }
 
-export async function prepareCandidatureUpload(input: { challengeId: string; code: string }): Promise<{ uploadUrl: string; path: string }> {
+export async function prepareCandidatureUpload(input: { challengeId: string; code: string; captchaToken: string }, clientIp?: string): Promise<{ uploadUrl: string; path: string }> {
   const supabase = getSupabaseConfig();
+  await verifyTurnstile(input.captchaToken, clientIp, "candidature_submit");
   const record = await getEmailVerification(supabase, input.challengeId);
   if (!record || record.consumed_at) throw new TRPCError({ code: "BAD_REQUEST", message: "Este código já não está activo. Peça um novo código de verificação." });
   if (record.attempts >= 5) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Foram feitas demasiadas tentativas. Peça um novo código de verificação." });
@@ -366,7 +369,7 @@ export async function prepareCandidatureUpload(input: { challengeId: string; cod
   const now = Date.now();
   const issueExpired = now > new Date(record.expires_at).getTime();
   const verifiedExpired = record.verified_at && now - new Date(record.verified_at).getTime() > VERIFIED_UPLOAD_TTL_MS;
-  if ((!record.verified_at && issueExpired) || verifiedExpired) {
+  if (issueExpired || verifiedExpired) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "O código expirou. Peça um novo código de verificação." });
   }
 
@@ -377,7 +380,7 @@ export async function prepareCandidatureUpload(input: { challengeId: string; cod
     } catch {
       throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Não foi possível validar o código neste momento. Tente novamente." });
     }
-    throw new TRPCError({ code: "BAD_REQUEST", message: "O código de verificação está incorrecto. Confirme os seis dígitos e tente novamente." });
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Código incorreto. Tenta novamente." });
   }
 
   const path = record.curriculo_path || `curriculos/${new Date().toISOString().slice(0, 10)}/${record.id}-${randomUUID()}.pdf`;
@@ -434,11 +437,11 @@ export async function submitCandidature(input: CandidatureInput, clientIp?: stri
   if (verification.email !== input.email.trim().toLowerCase() || verification.curriculo_path !== input.curriculoPath) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "Os dados não correspondem à verificação de email. Recomece a verificação." });
   }
-  if (Date.now() - new Date(verification.verified_at).getTime() > VERIFIED_UPLOAD_TTL_MS) {
+  if (Date.now() > new Date(verification.expires_at).getTime() || Date.now() - new Date(verification.verified_at).getTime() > VERIFIED_UPLOAD_TTL_MS) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "A verificação expirou. Peça um novo código e tente novamente." });
   }
   if (!emailVerificationCodeMatches(input.code, verification)) {
-    throw new TRPCError({ code: "BAD_REQUEST", message: "O código de verificação está incorrecto. Confirme os seis dígitos e tente novamente." });
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Código incorreto. Tenta novamente." });
   }
 
   const photo = parsePhotoDataUrl(input.fotoDataUrl);

@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { codeMatchesHash, generateTrackingCode, hashTrackingCode, parsePhotoDataUrl, validateCurriculumPdfBytes } from "./candidaturas";
+import { codeMatchesHash, EMAIL_CODE_TTL_MS, generateTrackingCode, hashTrackingCode, parsePhotoDataUrl, validateCurriculumPdfBytes } from "./candidaturas";
 
 describe("candidaturas security helpers", () => {
+  it("expira o código de verificação após cinco minutos", () => {
+    expect(EMAIL_CODE_TTL_MS).toBe(5 * 60 * 1000);
+  });
+
   it("gera códigos aleatórios no formato LB- seguido de 80 bits hexadecimais", () => {
     const first = generateTrackingCode();
     const second = generateTrackingCode();

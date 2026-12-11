@@ -35,6 +35,7 @@ type TurnstileCaptchaProps = {
   resetKey?: number;
   executeOnDemand?: boolean;
   onToken?: (token: string) => void;
+  label?: string;
 };
 
 declare global {
@@ -71,6 +72,7 @@ const TurnstileCaptcha = forwardRef<TurnstileCaptchaHandle, TurnstileCaptchaProp
   resetKey = 0,
   executeOnDemand = false,
   onToken = noop,
+  label = "Não sou robô",
 }, ref) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
@@ -165,7 +167,7 @@ const TurnstileCaptcha = forwardRef<TurnstileCaptchaHandle, TurnstileCaptchaProp
     <div className={`application-captcha${executeOnDemand ? " application-captcha--execute" : ""}`} aria-label="Verificação anti-robô">
       {siteKey ? <div ref={containerRef} /> : <p role="status">A verificação anti-robô não está disponível de momento.</p>}
       {loadError && <p role="alert">Não foi possível carregar a verificação anti-robô. Tente novamente mais tarde.</p>}
-      <span className="application-captcha__label">Não sou robô</span>
+      <span className="application-captcha__label">{label}</span>
     </div>
   );
 });

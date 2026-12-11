@@ -722,7 +722,7 @@ import { TRPCError } from "@trpc/server";
 var PHOTO_BUCKET = "candidaturas-private";
 var PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 var CURRICULUM_MAX_BYTES = 5 * 1024 * 1024;
-var EMAIL_CODE_TTL_MS = 10 * 60 * 1e3;
+var EMAIL_CODE_TTL_MS = 5 * 60 * 1e3;
 var VERIFIED_UPLOAD_TTL_MS = 15 * 60 * 1e3;
 var TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 var RESEND_EMAILS_URL = "https://api.resend.com/emails";
@@ -887,7 +887,7 @@ async function sendResendEmail(input) {
       method: "POST",
       headers: { Authorization: `Bearer ${input.apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: process.env.RESEND_FROM_EMAIL || "LB G\xEAnios Candidaturas <recrutamento@lbgenios.online>",
+        from: input.from || process.env.RESEND_FROM_EMAIL || "LB G\xEAnios Candidaturas <recrutamento@lbgenios.online>",
         to: [input.to],
         subject: input.subject,
         text: input.text,
@@ -972,13 +972,14 @@ async function requestCandidatureEmailCode(input, clientIp) {
   const sent = await sendResendEmail({
     apiKey: resendKey,
     to: email,
-    subject: "C\xF3digo de verifica\xE7\xE3o \u2014 LB G\xEAnios",
-    text: `O seu c\xF3digo de verifica\xE7\xE3o da candidatura \xE9 ${code}.
+    from: "LB G\xE9nios Constru\xE7\xF5es <contacto@lbgenios.online>",
+    subject: "O teu c\xF3digo de verifica\xE7\xE3o - LB G\xE9nios Constru\xE7\xF5es",
+    text: `O teu c\xF3digo de verifica\xE7\xE3o da candidatura \xE9 ${code}.
 
-O c\xF3digo \xE9 v\xE1lido durante 10 minutos. Se n\xE3o pediu uma candidatura, ignore esta mensagem.
+O c\xF3digo expira em 5 minutos. Se n\xE3o pediste uma candidatura, ignora esta mensagem.
 
-LB G\xEAnios`,
-    html: `<p>O seu c\xF3digo de verifica\xE7\xE3o da candidatura \xE9:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p><p>O c\xF3digo \xE9 v\xE1lido durante 10 minutos. Se n\xE3o pediu uma candidatura, ignore esta mensagem.</p><p>LB G\xEAnios</p>`
+LB G\xE9nios Constru\xE7\xF5es`,
+    html: `<p>O teu c\xF3digo de verifica\xE7\xE3o da candidatura \xE9:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p><p>O c\xF3digo expira em 5 minutos. Se n\xE3o pediste uma candidatura, ignora esta mensagem.</p><p>LB G\xE9nios Constru\xE7\xF5es</p>`
   });
   if (!sent) {
     const deleteUrl = new URL(`${supabase.url}/rest/v1/candidatura_email_verifications`);
@@ -988,15 +989,16 @@ LB G\xEAnios`,
   }
   return { challengeId };
 }
-async function prepareCandidatureUpload(input) {
+async function prepareCandidatureUpload(input, clientIp) {
   const supabase = getSupabaseConfig();
+  await verifyTurnstile(input.captchaToken, clientIp, "candidature_submit");
   const record = await getEmailVerification(supabase, input.challengeId);
   if (!record || record.consumed_at) throw new TRPCError({ code: "BAD_REQUEST", message: "Este c\xF3digo j\xE1 n\xE3o est\xE1 activo. Pe\xE7a um novo c\xF3digo de verifica\xE7\xE3o." });
   if (record.attempts >= 5) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Foram feitas demasiadas tentativas. Pe\xE7a um novo c\xF3digo de verifica\xE7\xE3o." });
   const now = Date.now();
   const issueExpired = now > new Date(record.expires_at).getTime();
   const verifiedExpired = record.verified_at && now - new Date(record.verified_at).getTime() > VERIFIED_UPLOAD_TTL_MS;
-  if (!record.verified_at && issueExpired || verifiedExpired) {
+  if (issueExpired || verifiedExpired) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "O c\xF3digo expirou. Pe\xE7a um novo c\xF3digo de verifica\xE7\xE3o." });
   }
   if (!emailVerificationCodeMatches(input.code, record)) {
@@ -1006,7 +1008,7 @@ async function prepareCandidatureUpload(input) {
     } catch {
       throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "N\xE3o foi poss\xEDvel validar o c\xF3digo neste momento. Tente novamente." });
     }
-    throw new TRPCError({ code: "BAD_REQUEST", message: "O c\xF3digo de verifica\xE7\xE3o est\xE1 incorrecto. Confirme os seis d\xEDgitos e tente novamente." });
+    throw new TRPCError({ code: "BAD_REQUEST", message: "C\xF3digo incorreto. Tenta novamente." });
   }
   const path4 = record.curriculo_path || `curriculos/${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}/${record.id}-${randomUUID()}.pdf`;
   if (!record.verified_at || !record.curriculo_path) {
@@ -1056,11 +1058,11 @@ async function submitCandidature(input, clientIp) {
   if (verification.email !== input.email.trim().toLowerCase() || verification.curriculo_path !== input.curriculoPath) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "Os dados n\xE3o correspondem \xE0 verifica\xE7\xE3o de email. Recomece a verifica\xE7\xE3o." });
   }
-  if (Date.now() - new Date(verification.verified_at).getTime() > VERIFIED_UPLOAD_TTL_MS) {
+  if (Date.now() > new Date(verification.expires_at).getTime() || Date.now() - new Date(verification.verified_at).getTime() > VERIFIED_UPLOAD_TTL_MS) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "A verifica\xE7\xE3o expirou. Pe\xE7a um novo c\xF3digo e tente novamente." });
   }
   if (!emailVerificationCodeMatches(input.code, verification)) {
-    throw new TRPCError({ code: "BAD_REQUEST", message: "O c\xF3digo de verifica\xE7\xE3o est\xE1 incorrecto. Confirme os seis d\xEDgitos e tente novamente." });
+    throw new TRPCError({ code: "BAD_REQUEST", message: "C\xF3digo incorreto. Tenta novamente." });
   }
   const photo = parsePhotoDataUrl(input.fotoDataUrl);
   await validateStoredCurriculum(supabase, verification.curriculo_path);
@@ -1956,7 +1958,8 @@ var candidatureEmailCodeRequestSchema = z2.object({
 });
 var candidatureEmailCodeVerifySchema = z2.object({
   challengeId: z2.string().uuid(),
-  code: z2.string().regex(/^\d{6}$/)
+  code: z2.string().regex(/^\d{6}$/),
+  captchaToken: z2.string().min(1).max(4096)
 });
 var candidatureLookupSchema = z2.object({
   email: z2.string().trim().email().max(254),
@@ -2013,7 +2016,7 @@ var appRouter = router({
   candidaturas: router({
     publicConfig: publicProcedure.query(() => getPublicCandidatureConfig()),
     requestEmailCode: publicProcedure.input(candidatureEmailCodeRequestSchema).mutation(({ ctx, input }) => requestCandidatureEmailCode(input, getClientIp(ctx.req))),
-    verifyEmailCode: publicProcedure.input(candidatureEmailCodeVerifySchema).mutation(({ input }) => prepareCandidatureUpload(input)),
+    verifyEmailCode: publicProcedure.input(candidatureEmailCodeVerifySchema).mutation(({ ctx, input }) => prepareCandidatureUpload(input, getClientIp(ctx.req))),
     submit: publicProcedure.input(candidatureSchema).mutation(({ ctx, input }) => submitCandidature(input, getClientIp(ctx.req))),
     lookup: publicProcedure.input(candidatureLookupSchema).mutation(({ ctx, input }) => lookupCandidature(input, getClientIp(ctx.req)))
   }),

@@ -49,6 +49,7 @@ const candidatureEmailCodeRequestSchema = z.object({
 const candidatureEmailCodeVerifySchema = z.object({
   challengeId: z.string().uuid(),
   code: z.string().regex(/^\d{6}$/),
+  captchaToken: z.string().min(1).max(4096),
 });
 
 const candidatureLookupSchema = z.object({
@@ -111,7 +112,7 @@ export const appRouter = router({
   candidaturas: router({
     publicConfig: publicProcedure.query(() => getPublicCandidatureConfig()),
     requestEmailCode: publicProcedure.input(candidatureEmailCodeRequestSchema).mutation(({ ctx, input }) => requestCandidatureEmailCode(input, getClientIp(ctx.req))),
-    verifyEmailCode: publicProcedure.input(candidatureEmailCodeVerifySchema).mutation(({ input }) => prepareCandidatureUpload(input)),
+    verifyEmailCode: publicProcedure.input(candidatureEmailCodeVerifySchema).mutation(({ ctx, input }) => prepareCandidatureUpload(input, getClientIp(ctx.req))),
     submit: publicProcedure.input(candidatureSchema).mutation(({ ctx, input }) => submitCandidature(input, getClientIp(ctx.req))),
     lookup: publicProcedure.input(candidatureLookupSchema).mutation(({ ctx, input }) => lookupCandidature(input, getClientIp(ctx.req))),
   }),
