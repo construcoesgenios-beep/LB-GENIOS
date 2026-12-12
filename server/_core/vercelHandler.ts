@@ -12,11 +12,16 @@ export default function handler(req: any, res: any) {
       ? route
       : "";
 
-  const queryString = typeof req.url === "string" ? req.url.split("?", 2)[1] ?? "" : "";
+  const queryString =
+    typeof req.url === "string" ? (req.url.split("?", 2)[1] ?? "") : "";
   const query = new URLSearchParams(queryString);
   query.delete("path");
 
   const params = query.toString();
-  req.url = `/api/trpc${procedurePath ? `/${procedurePath}` : ""}${params ? `?${params}` : ""}`;
+  if (procedurePath === "oauth" || procedurePath.startsWith("oauth/")) {
+    req.url = `/api/${procedurePath}${params ? `?${params}` : ""}`;
+  } else {
+    req.url = `/api/trpc${procedurePath ? `/${procedurePath}` : ""}${params ? `?${params}` : ""}`;
+  }
   return app(req, res);
 }

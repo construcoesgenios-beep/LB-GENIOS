@@ -18,6 +18,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/oauth/:path*",
+      "destination": "/api/trpc?path=oauth/:path*"
+    },
+    {
       "source": "/api/trpc/:path*",
       "destination": "/api/trpc?path=:path*"
     },

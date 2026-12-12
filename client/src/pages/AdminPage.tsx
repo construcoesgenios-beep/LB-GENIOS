@@ -32,7 +32,14 @@ function setNoIndex() {
 }
 
 export default function AdminPage() {
-  useEffect(() => setNoIndex(), []);
+  const isVercelAlias = typeof window !== "undefined" && window.location.hostname.endsWith(".vercel.app");
+  useEffect(() => {
+    const restoreHead = setNoIndex();
+    if (window.location.hostname.endsWith(".vercel.app")) {
+      window.location.replace(`https://lbgenios.online${window.location.pathname}${window.location.search}${window.location.hash}`);
+    }
+    return restoreHead;
+  }, []);
   const { user, loading, logout } = useAuth();
   const [section, setSection] = useState<"overview" | "candidaturas" | "orcamentos">("overview");
   const [search, setSearch] = useState("");
@@ -47,6 +54,7 @@ export default function AdminPage() {
     onError: () => toast.error("Não foi possível actualizar o estado."),
   });
 
+  if (isVercelAlias) return <main className="admin-gate"><div className="admin-gate__mark">LB</div><p>A abrir a área de administração em lbgenios.online…</p></main>;
   if (loading) return <main className="admin-gate"><div className="admin-gate__mark">LB</div><p>A verificar o acesso…</p></main>;
   if (!user) return <main className="admin-gate"><div className="admin-gate__mark">LB</div><span className="admin-eyebrow">ÁREA RESERVADA</span><h1>Painel administrativo</h1><p>Inicie sessão com a conta de administrador autorizada para continuar.</p><button className="admin-primary" onClick={startLogin}>Entrar com conta autorizada <ArrowUpRight size={17}/></button><a className="admin-back" href="/">Voltar ao site</a></main>;
   if (!isAdmin) return <main className="admin-gate"><div className="admin-gate__mark">LB</div><ShieldCheck size={28}/><h1>Acesso não autorizado</h1><p>Esta conta não tem permissões de administração.</p><button className="admin-secondary" onClick={() => void logout()}>Sair <LogOut size={16}/></button><a className="admin-back" href="/">Voltar ao site</a></main>;
