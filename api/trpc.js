@@ -1709,6 +1709,75 @@ async function getNewsFeedSnapshot() {
   return pendingFetch;
 }
 
+// server/admin.ts
+import { desc, like, or } from "drizzle-orm";
+import { TRPCError as TRPCError4 } from "@trpc/server";
+var BUCKET = "candidaturas-private";
+var CANDIDATURE_STATUSES = /* @__PURE__ */ new Set(["pendente", "em_analise", "aprovado", "reprovado"]);
+function supabaseConfig() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/, "");
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key) throw new TRPCError4({ code: "SERVICE_UNAVAILABLE", message: "O arquivo de candidaturas n\xE3o est\xE1 configurado." });
+  return { url, key };
+}
+function headers(key, extra = {}) {
+  return { apikey: key, Authorization: `Bearer ${key}`, ...extra };
+}
+async function signedUrl(url, key, path2) {
+  const encoded = path2.split("/").map(encodeURIComponent).join("/");
+  const response = await fetch(`${url}/storage/v1/object/sign/${BUCKET}/${encoded}`, {
+    method: "POST",
+    headers: headers(key, { "Content-Type": "application/json" }),
+    body: JSON.stringify({ expiresIn: 600 })
+  });
+  if (!response.ok) throw new TRPCError4({ code: "INTERNAL_SERVER_ERROR", message: "N\xE3o foi poss\xEDvel abrir o ficheiro privado." });
+  const result = await response.json();
+  if (!result.signedURL) throw new TRPCError4({ code: "INTERNAL_SERVER_ERROR", message: "O armazenamento n\xE3o devolveu um link seguro." });
+  return result.signedURL.startsWith("/") ? `${url}/storage/v1${result.signedURL}` : new URL(result.signedURL, `${url}/storage/v1/`).toString();
+}
+async function listAdminCandidaturas(input) {
+  const { url, key } = supabaseConfig();
+  const query = new URL(`${url}/rest/v1/candidaturas`);
+  query.searchParams.set("select", "id,nome,email,telefone,area,mensagem,status,created_at,foto_url,curriculo_url");
+  query.searchParams.set("order", "created_at.desc");
+  query.searchParams.set("limit", "100");
+  if (input.status && CANDIDATURE_STATUSES.has(input.status)) query.searchParams.set("status", `eq.${input.status}`);
+  if (input.search?.trim()) {
+    const term = input.search.trim().replace(/[^A-Za-z0-9\u00C0-\u024F\s@.+-]/g, "").slice(0, 100);
+    if (term) query.searchParams.set("or", `(nome.ilike.*${term}*,email.ilike.*${term}*,telefone.ilike.*${term}*)`);
+  }
+  const response = await fetch(query, { headers: headers(key) });
+  if (!response.ok) throw new TRPCError4({ code: "INTERNAL_SERVER_ERROR", message: "N\xE3o foi poss\xEDvel carregar as candidaturas." });
+  const records = await response.json();
+  return Promise.all(records.map(async (record) => ({
+    ...record,
+    fotoUrl: record.foto_url ? await signedUrl(url, key, record.foto_url) : null,
+    curriculoUrl: record.curriculo_url ? await signedUrl(url, key, record.curriculo_url) : null,
+    foto_url: void 0,
+    curriculo_url: void 0
+  })));
+}
+async function updateAdminCandidatureStatus(id, status) {
+  if (!CANDIDATURE_STATUSES.has(status)) throw new TRPCError4({ code: "BAD_REQUEST", message: "Estado de candidatura inv\xE1lido." });
+  const { url, key } = supabaseConfig();
+  const target = new URL(`${url}/rest/v1/candidaturas`);
+  target.searchParams.set("id", `eq.${id}`);
+  const response = await fetch(target, {
+    method: "PATCH",
+    headers: headers(key, { "Content-Type": "application/json", Prefer: "return=minimal" }),
+    body: JSON.stringify({ status, updated_at: (/* @__PURE__ */ new Date()).toISOString() })
+  });
+  if (!response.ok) throw new TRPCError4({ code: "INTERNAL_SERVER_ERROR", message: "N\xE3o foi poss\xEDvel actualizar o estado." });
+  return { success: true };
+}
+async function listAdminLeads(input) {
+  const db = await getDb();
+  if (!db || !ENV.databaseUrl) return { available: false, records: [] };
+  const search = input.search?.trim();
+  const rows = await db.select().from(leadSubmissions).where(search ? or(like(leadSubmissions.name, `%${search}%`), like(leadSubmissions.contact, `%${search}%`)) : void 0).orderBy(desc(leadSubmissions.createdAt)).limit(100);
+  return { available: true, records: rows };
+}
+
 // server/routers.ts
 var chatMessageSchema = z2.object({
   role: z2.enum(["assistant", "user"]),
@@ -1807,6 +1876,25 @@ var appRouter = router({
     verifyEmailCode: publicProcedure.input(candidatureEmailCodeVerifySchema).mutation(({ ctx, input }) => prepareCandidatureUpload(input, getClientIp(ctx.req))),
     submit: publicProcedure.input(candidatureSchema).mutation(({ ctx, input }) => submitCandidature(input, getClientIp(ctx.req))),
     lookup: publicProcedure.input(candidatureLookupSchema).mutation(({ ctx, input }) => lookupCandidature(input, getClientIp(ctx.req)))
+  }),
+  admin: router({
+    overview: adminProcedure.query(async () => {
+      const [leads, candidaturas] = await Promise.all([listAdminLeads({}), listAdminCandidaturas({})]);
+      const today = (/* @__PURE__ */ new Date()).toLocaleDateString("en-CA", { timeZone: "Africa/Luanda" });
+      const newLeads = leads.records.filter((lead) => lead.createdAt.toISOString().slice(0, 10) === today).length;
+      const newCandidates = candidaturas.filter((candidate) => String(candidate["created_at"]).slice(0, 10) === today).length;
+      return {
+        leadsAvailable: leads.available,
+        newLeadsToday: newLeads,
+        newCandidaturasToday: newCandidates,
+        pendingCandidaturas: candidaturas.filter((candidate) => candidate["status"] === "pendente").length,
+        totalCandidaturas: candidaturas.length,
+        totalRequests: leads.records.length
+      };
+    }),
+    candidaturas: adminProcedure.input(z2.object({ search: z2.string().max(100).optional(), status: z2.string().max(30).optional() }).optional()).query(({ input }) => listAdminCandidaturas(input ?? {})),
+    updateCandidaturaStatus: adminProcedure.input(z2.object({ id: z2.string().uuid(), status: z2.enum(["pendente", "em_analise", "aprovado", "reprovado"]) })).mutation(({ input }) => updateAdminCandidatureStatus(input.id, input.status)),
+    pedidosOrcamento: adminProcedure.input(z2.object({ search: z2.string().max(100).optional() }).optional()).query(({ input }) => listAdminLeads(input ?? {}))
   }),
   news: router({
     feed: publicProcedure.query(async ({ ctx }) => {

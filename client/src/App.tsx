@@ -11,6 +11,7 @@ import ChurchProject from "./pages/ChurchProject";
 import CandidaturasPage from "./pages/CandidaturasPage";
 import CandidaturasVerificationPage from "./pages/CandidaturasVerificationPage";
 import AcompanharPage from "./pages/AcompanharPage";
+import AdminPage from "./pages/AdminPage";
 import HomePage from "./pages/HomePage";
 import {
   AboutPage,
@@ -61,6 +62,7 @@ function Router() {
         <Route path="/noticias" component={NewsPage} />
         <Route path="/orcamento" component={QuotePage} />
         <Route path="/contactos" component={ContactsPage} />
+        <Route path="/admin" component={AdminPage} />
         <Route path="/candidaturas/verificacao" component={CandidaturasVerificationPage} />
         <Route path="/candidaturas/processo">
           {() => <CandidaturasPage view="process" />}

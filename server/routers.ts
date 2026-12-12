@@ -4,9 +4,10 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { invokeLLM } from "./_core/llm";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, router } from "./_core/trpc";
+import { adminProcedure, publicProcedure, router } from "./_core/trpc";
 import { createLeadSubmission } from "./db";
 import { getNewsFeedSnapshot } from "./news";
+import { listAdminCandidaturas, listAdminLeads, updateAdminCandidatureStatus } from "./admin";
 
 const chatMessageSchema = z.object({
   role: z.enum(["assistant", "user"]),
@@ -115,6 +116,25 @@ export const appRouter = router({
     verifyEmailCode: publicProcedure.input(candidatureEmailCodeVerifySchema).mutation(({ ctx, input }) => prepareCandidatureUpload(input, getClientIp(ctx.req))),
     submit: publicProcedure.input(candidatureSchema).mutation(({ ctx, input }) => submitCandidature(input, getClientIp(ctx.req))),
     lookup: publicProcedure.input(candidatureLookupSchema).mutation(({ ctx, input }) => lookupCandidature(input, getClientIp(ctx.req))),
+  }),
+  admin: router({
+    overview: adminProcedure.query(async () => {
+      const [leads, candidaturas] = await Promise.all([listAdminLeads({}), listAdminCandidaturas({})]);
+      const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Luanda" });
+      const newLeads = leads.records.filter((lead) => lead.createdAt.toISOString().slice(0, 10) === today).length;
+      const newCandidates = candidaturas.filter((candidate) => String((candidate as Record<string, unknown>)["created_at"]).slice(0, 10) === today).length;
+      return {
+        leadsAvailable: leads.available,
+        newLeadsToday: newLeads,
+        newCandidaturasToday: newCandidates,
+        pendingCandidaturas: candidaturas.filter((candidate) => (candidate as Record<string, unknown>)["status"] === "pendente").length,
+        totalCandidaturas: candidaturas.length,
+        totalRequests: leads.records.length,
+      };
+    }),
+    candidaturas: adminProcedure.input(z.object({ search: z.string().max(100).optional(), status: z.string().max(30).optional() }).optional()).query(({ input }) => listAdminCandidaturas(input ?? {})),
+    updateCandidaturaStatus: adminProcedure.input(z.object({ id: z.string().uuid(), status: z.enum(["pendente", "em_analise", "aprovado", "reprovado"]) })).mutation(({ input }) => updateAdminCandidatureStatus(input.id, input.status)),
+    pedidosOrcamento: adminProcedure.input(z.object({ search: z.string().max(100).optional() }).optional()).query(({ input }) => listAdminLeads(input ?? {})),
   }),
   news: router({
     feed: publicProcedure.query(async ({ ctx }) => {
