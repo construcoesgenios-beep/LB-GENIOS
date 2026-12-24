@@ -7,6 +7,7 @@ import { SiteLayout } from "@/components/SiteChrome";
 import { formatNewsDate } from "@/lib/newsFormat";
 import { chooseFeaturedNews } from "@/lib/newsRotation";
 import { useNewsFeed } from "@/lib/useNewsFeed";
+import { useLanguage } from "@/contexts/LanguageContext";
 import {
   COMPANY,
   PROJECT_VIDEOS,
@@ -72,44 +73,45 @@ function ConstructionIllustration() {
       <svg viewBox="0 0 640 380" role="img" aria-labelledby="construction-art-title" xmlns="http://www.w3.org/2000/svg">
         <title id="construction-art-title">Equipa de engenharia e construção a trabalhar com plantas e medições</title>
         <path className="illustration-ground" d="M28 333H612" />
-        <g className="illustration-drawings" fill="none" stroke="#FFC000" strokeWidth="2">
+        <g className="illustration-drawings" fill="none" stroke="#FFC400" strokeWidth="2">
           <path d="M42 118 186 68l53 31-145 51zM94 150l145-51v73l-145 51z" />
           <path d="m113 143 24-9v17l-24 9zm44-15 25-9v18l-25 9zm-44 40 24-9v18l-24 9zm44-15 25-9v18l-25 9z" />
           <path d="M484 78h91v62h-91zM499 94h25v18h-25zm39 0h23v34h-23zM498 124h25v7h-25zM476 67h108m-97-8v8m18-8v8m18-8v8m18-8v8m18-8v8" />
         </g>
-        <g className="illustration-brickwork" stroke="#FFC000" strokeWidth="2">
+        <g className="illustration-brickwork" stroke="#FFC400" strokeWidth="2">
           <path d="M238 263h164v70H238z" fill="#151515" />
           <path d="M238 280h164M238 298h164M238 315h164M270 263v17m48-17v17m48-17v17m-104 18v17m48-17v17m48-17v17m-104 18v18m48-18v18m48-18v18" fill="none" />
           <path className="brick-highlight" d="M318 263v17" fill="none" />
         </g>
         <g className="illustration-worker illustration-worker--left" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
           <path d="M86 304v-79q0-31 31-31t31 31v79" fill="#191919" />
-          <path d="M102 194q15-19 30 0v8h-30z" fill="#FFC000" stroke="#FFC000" />
-          <circle cx="117" cy="179" r="16" fill="#fff" stroke="#FFC000" />
-          <path d="M100 228h34l13 40h-61z" fill="#FFC000" stroke="#FFC000" />
+          <path d="M102 194q15-19 30 0v8h-30z" fill="#FFC400" stroke="#FFC400" />
+          <circle cx="117" cy="179" r="16" fill="#fff" stroke="#FFC400" />
+          <path d="M100 228h34l13 40h-61z" fill="#FFC400" stroke="#FFC400" />
           <path d="m101 303 1 29m31-29 1 29M89 332h18m18 0h18M144 241l46-15m-1 0 8 13" />
-          <g className="clipboard"><path d="m174 213 37-11 11 37-37 11z" fill="#111" stroke="#FFC000" /><path d="m183 221 20-6m-17 15 22-6m-18 15 11-3" stroke="#fff" strokeWidth="2" /></g>
+          <g className="clipboard"><path d="m174 213 37-11 11 37-37 11z" fill="#111" stroke="#FFC400" /><path d="m183 221 20-6m-17 15 22-6m-18 15 11-3" stroke="#fff" strokeWidth="2" /></g>
         </g>
         <g className="illustration-worker illustration-worker--right" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
           <path d="M423 304v-73q0-31 31-31t31 31v73" fill="#191919" />
-          <path d="M439 194q15-19 30 0v8h-30z" fill="#FFC000" stroke="#FFC000" />
-          <circle cx="454" cy="179" r="16" fill="#fff" stroke="#FFC000" />
-          <path d="M437 230h34l10 39h-55z" fill="#FFC000" stroke="#FFC000" />
+          <path d="M439 194q15-19 30 0v8h-30z" fill="#FFC400" stroke="#FFC400" />
+          <circle cx="454" cy="179" r="16" fill="#fff" stroke="#FFC400" />
+          <path d="M437 230h34l10 39h-55z" fill="#FFC400" stroke="#FFC400" />
           <path d="m438 303 1 29m31-29 1 29m-40 0h18m18 0h18m-55-92-22 22m22-16-8 23" />
-          <g className="measuring-tool" fill="none" stroke="#FFC000"><path d="M399 252v44m-5-44h10m-10 44h10m-5-44v44" /><path d="M394 260h5m-5 8h5m-5 8h5m-5 8h5" stroke="#fff" strokeWidth="1.5" /></g>
+          <g className="measuring-tool" fill="none" stroke="#FFC400"><path d="M399 252v44m-5-44h10m-10 44h10m-5-44v44" /><path d="M394 260h5m-5 8h5m-5 8h5m-5 8h5" stroke="#fff" strokeWidth="1.5" /></g>
         </g>
         <g className="illustration-floating-plan" fill="none" stroke="#fff" strokeWidth="2">
           <path d="m273 116 71-21 37 22-71 21z" />
-          <path d="m291 117 24-7v10l-24 7zm35-10 17-5 19 11-18 5z" stroke="#FFC000" />
+          <path d="m291 117 24-7v10l-24 7zm35-10 17-5 19 11-18 5z" stroke="#FFC400" />
           <path d="M334 137v20m-6-20h12m-6 20h12" />
         </g>
-        <path className="illustration-measure-line" d="M224 249h191" fill="none" stroke="#FFC000" strokeWidth="1.5" strokeDasharray="5 5" />
+        <path className="illustration-measure-line" d="M224 249h191" fill="none" stroke="#FFC400" strokeWidth="1.5" strokeDasharray="5 5" />
       </svg>
     </div>
   );
 }
 
 export default function HomePage() {
+  const { tc } = useLanguage();
   const [location] = useLocation();
   const [featuredNewsId, setFeaturedNewsId] = useState<string | null>(null);
   const newsQuery = useNewsFeed();
@@ -148,25 +150,14 @@ export default function HomePage() {
           </div>
           <div className="container hero-grid">
             <div className="hero-copy">
-              <h1 id="home-title" className="hero-title">
-                <span className="hero-title__line">
-                  <span className="hero-title__word" style={{ animationDelay: "0ms" }}>Qualidade</span>{" "}
-                  <span className="hero-title__word" style={{ animationDelay: "80ms" }}>que</span>{" "}
-                  <span className="hero-title__word" style={{ animationDelay: "160ms" }}>se</span>{" "}
-                  <span className="hero-title__word" style={{ animationDelay: "240ms" }}>vê,</span>
-                </span>
-                <span className="hero-title__line">
-                  <span className="hero-title__word hero-title__word--accent" style={{ animationDelay: "320ms" }}>em</span>{" "}
-                  <span className="hero-title__word hero-title__word--accent" style={{ animationDelay: "400ms" }}>cada</span>{" "}
-                  <span className="hero-title__word hero-title__word--accent" style={{ animationDelay: "480ms" }}>detalhe</span>{" "}
-                  <span className="hero-title__word" style={{ animationDelay: "560ms" }}>da</span>{" "}
-                  <span className="hero-title__word" style={{ animationDelay: "640ms" }}>sua</span>{" "}
-                  <span className="hero-title__word" style={{ animationDelay: "720ms" }}>obra.</span>
-                </span>
-              </h1>
-              <div className="hero-proof hero-proof--single" aria-label="Mais de seis anos a servir o mundo">
-                <div><strong>6+ ANOS a servir o mundo</strong></div>
-                <p>Viva a qualidade agora.</p>
+              <h1 id="home-title" className="hero-title">Qualidade que se vê, <span className="hero-title__word--accent">em cada detalhe</span> da sua obra.</h1>
+              <p className="hero-subtitle">{tc("subtitle")}</p>
+              <div className="hero-actions">
+                <Link className="button button--yellow" href="/orcamento">{tc("quote")} <ArrowUpRight size={15} /></Link>
+              </div>
+              <div className="hero-proof hero-proof--single" aria-label={tc("proof")}>
+                <div><strong>{tc("proof")}</strong></div>
+                <p>{tc("slogan")}</p>
               </div>
             </div>
             <div className="hero-visual">
@@ -209,13 +200,13 @@ export default function HomePage() {
 
         <section className="services-section section-padding" aria-labelledby="services-title">
           <div className="container">
-            <SectionLabel>Serviços</SectionLabel>
-            <div className="section-heading">
-              <h2 id="services-title">Soluções para cada fase da obra.</h2>
-              <p>Conheça as áreas de trabalho e consulte a equipa para enquadrar o seu projecto.</p>
+              <SectionLabel>{tc("servicesAction")}</SectionLabel>
+              <div className="section-heading">
+              <h2 id="services-title">{tc("servicesTitle")}</h2>
+              <p>{tc("servicesIntro")}</p>
             </div>
             <ServiceCarousel variant="home" />
-            <Link className="button button--yellow section-action" href="/servicos">Ver Serviços <ArrowRight size={15} /></Link>
+            <Link className="button button--yellow section-action" href="/servicos">{tc("servicesAction")} <ArrowRight size={15} /></Link>
           </div>
         </section>
 
@@ -294,7 +285,7 @@ export default function HomePage() {
                   <span>{COMPANY.location}</span>
                 </div>
                 <div className="contact-actions">
-                  <Link className="button button--yellow" href="/orcamento">Pedir Orçamento <ArrowUpRight size={15} /></Link>
+                  <Link className="button button--yellow" href="/orcamento">{tc("quote")} <ArrowUpRight size={15} /></Link>
                 </div>
               </div>
               <AssistantPanel />

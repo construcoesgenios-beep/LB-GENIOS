@@ -12,7 +12,7 @@ interface ThemeContextType {
   switchable: boolean;
 }
 
-const DEFAULT_CUSTOM: CustomColours = { background: "#ffffff", foreground: "#0a0a0a", accent: "#ffc000" };
+const DEFAULT_CUSTOM: CustomColours = { background: "#ffffff", foreground: "#0a0a0a", accent: "#ffc400" };
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 function readStored<T>(key: string, fallback: T): T {
