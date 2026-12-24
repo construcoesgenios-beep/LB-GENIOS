@@ -5,6 +5,7 @@ import NotFound from "@/pages/NotFound";
 import { Route, Switch, useLocation } from "wouter";
 import BackButton from "@/components/BackButton";
 import ErrorBoundary from "./components/ErrorBoundary";
+import SiteIntro from "./components/SiteIntro";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { CandidatureFlowProvider } from "./contexts/CandidatureFlowContext";
 import ChurchProject from "./pages/ChurchProject";
@@ -22,6 +23,7 @@ import {
   WorksPage,
 } from "./pages/SitePages";
 import VillaT4Project from "./pages/VillaT4Project";
+import SearchPage from "./pages/SearchPage";
 
 const PortfolioViewerPage = lazy(() => import("./pages/PortfolioViewerPage"));
 
@@ -62,6 +64,7 @@ function Router() {
         <Route path="/noticias" component={NewsPage} />
         <Route path="/orcamento" component={QuotePage} />
         <Route path="/contactos" component={ContactsPage} />
+        <Route path="/pesquisa" component={SearchPage} />
         <Route path="/admin" component={AdminPage} />
         <Route path="/candidaturas/verificacao" component={CandidaturasVerificationPage} />
         <Route path="/candidaturas/processo">
@@ -109,9 +112,10 @@ function Router() {
 function App() {
   return (
     <ErrorBoundary>
-      <ThemeProvider defaultTheme="light">
+      <ThemeProvider defaultTheme="classic">
         <TooltipProvider>
           <Toaster />
+          <SiteIntro />
           <CandidatureFlowProvider>
             <Router />
           </CandidatureFlowProvider>

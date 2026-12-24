@@ -1,7 +1,9 @@
-import { Mail, MessageCircle } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Mail, MessageCircle, Search, X } from "lucide-react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import BackButton from "@/components/BackButton";
+import AppearanceSettings from "@/components/AppearanceSettings";
+import ShareDialog from "@/components/ShareDialog";
 import { COMPANY, whatsappLink } from "@/lib/siteData";
 
 const navigation = [
@@ -24,8 +26,23 @@ function BrandMark({ small = false }: { small?: boolean }) {
 }
 
 export function SiteHeader({ hideWhatsApp = false }: { hideWhatsApp?: boolean }) {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") { setMenuOpen(false); setSearchOpen(false); } };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const submitSearch = (event: FormEvent) => {
+    event.preventDefault();
+    setMenuOpen(false);
+    setSearchOpen(false);
+    setLocation(`/pesquisa${search.trim() ? `?q=${encodeURIComponent(search.trim())}` : ""}`);
+  };
 
   return (
     <header className="site-header">
@@ -39,6 +56,12 @@ export function SiteHeader({ hideWhatsApp = false }: { hideWhatsApp?: boolean })
         </div>
       </div>
       <div className="container nav-wrap">
+        <div className="header-tools">
+          <button className="header-search-button" type="button" onClick={() => setSearchOpen((open) => !open)} aria-label={searchOpen ? "Fechar pesquisa" : "Pesquisar no site"} aria-expanded={searchOpen}>
+            {searchOpen ? <X size={17} /> : <Search size={17} />}
+          </button>
+          {searchOpen && <form className="header-search-form" onSubmit={submitSearch}><input autoFocus type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Pesquisar" aria-label="Pesquisar no site" /><button type="submit" aria-label="Enviar pesquisa"><Search size={15} /></button></form>}
+        </div>
         <Link className="brand-link" href="/" aria-label={`${COMPANY.name}, início`} onClick={() => setMenuOpen(false)}>
           <BrandMark />
         </Link>
@@ -71,6 +94,7 @@ export function SiteHeader({ hideWhatsApp = false }: { hideWhatsApp?: boolean })
               </Link>
             );
           })}
+          <div className="nav-actions"><AppearanceSettings /><ShareDialog /></div>
         </nav>
       </div>
     </header>

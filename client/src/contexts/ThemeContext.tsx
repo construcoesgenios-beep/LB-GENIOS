@@ -1,14 +1,28 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 
-type Theme = "light" | "dark";
+type Theme = "light" | "dark" | "classic" | "custom";
+type CustomColours = { background: string; foreground: string; accent: string };
 
 interface ThemeContextType {
   theme: Theme;
-  toggleTheme?: () => void;
+  setTheme: (theme: Theme) => void;
+  customColours: CustomColours;
+  setCustomColours: (colours: CustomColours) => void;
+  resetCustomColours: () => void;
   switchable: boolean;
 }
 
+const DEFAULT_CUSTOM: CustomColours = { background: "#ffffff", foreground: "#0a0a0a", accent: "#ffc000" };
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
+
+function readStored<T>(key: string, fallback: T): T {
+  try {
+    const value = localStorage.getItem(key);
+    return value ? (JSON.parse(value) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 interface ThemeProviderProps {
   children: React.ReactNode;
@@ -18,38 +32,35 @@ interface ThemeProviderProps {
 
 export function ThemeProvider({
   children,
-  defaultTheme = "light",
-  switchable = false,
+  defaultTheme = "classic",
+  switchable = true,
 }: ThemeProviderProps) {
-  const [theme, setTheme] = useState<Theme>(() => {
-    if (switchable) {
-      const stored = localStorage.getItem("theme");
-      return (stored as Theme) || defaultTheme;
-    }
-    return defaultTheme;
-  });
+  const [theme, setTheme] = useState<Theme>(() => switchable ? readStored<Theme>("lb-theme", defaultTheme) : defaultTheme);
+  const [customColours, setCustomColours] = useState<CustomColours>(() => readStored("lb-theme-custom", DEFAULT_CUSTOM));
 
   useEffect(() => {
     const root = document.documentElement;
-    if (theme === "dark") {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-
+    root.dataset.theme = theme;
+    root.style.setProperty("--custom-background", customColours.background);
+    root.style.setProperty("--custom-foreground", customColours.foreground);
+    root.style.setProperty("--custom-accent", customColours.accent);
     if (switchable) {
-      localStorage.setItem("theme", theme);
+      localStorage.setItem("lb-theme", theme);
+      localStorage.setItem("lb-theme-custom", JSON.stringify(customColours));
     }
-  }, [theme, switchable]);
+  }, [theme, customColours, switchable]);
 
-  const toggleTheme = switchable
-    ? () => {
-        setTheme(prev => (prev === "light" ? "dark" : "light"));
-      }
-    : undefined;
+  const value = useMemo(() => ({
+    theme,
+    setTheme,
+    customColours,
+    setCustomColours,
+    resetCustomColours: () => setCustomColours(DEFAULT_CUSTOM),
+    switchable,
+  }), [theme, customColours, switchable]);
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, switchable }}>
+    <ThemeContext.Provider value={value}>
       {children}
     </ThemeContext.Provider>
   );
@@ -62,3 +73,5 @@ export function useTheme() {
   }
   return context;
 }
+
+export type { CustomColours, Theme };
