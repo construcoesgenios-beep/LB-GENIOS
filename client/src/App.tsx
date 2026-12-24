@@ -7,6 +7,7 @@ import BackButton from "@/components/BackButton";
 import ErrorBoundary from "./components/ErrorBoundary";
 import SiteIntro from "./components/SiteIntro";
 import { ThemeProvider } from "./contexts/ThemeContext";
+import { LanguageProvider } from "./contexts/LanguageContext";
 import { CandidatureFlowProvider } from "./contexts/CandidatureFlowContext";
 import ChurchProject from "./pages/ChurchProject";
 import CandidaturasPage from "./pages/CandidaturasPage";
@@ -112,15 +113,17 @@ function Router() {
 function App() {
   return (
     <ErrorBoundary>
-      <ThemeProvider defaultTheme="classic">
-        <TooltipProvider>
-          <Toaster />
-          <SiteIntro />
-          <CandidatureFlowProvider>
-            <Router />
-          </CandidatureFlowProvider>
-        </TooltipProvider>
-      </ThemeProvider>
+      <LanguageProvider>
+        <ThemeProvider defaultTheme="classic">
+          <TooltipProvider>
+            <Toaster />
+            <SiteIntro />
+            <CandidatureFlowProvider>
+              <Router />
+            </CandidatureFlowProvider>
+          </TooltipProvider>
+        </ThemeProvider>
+      </LanguageProvider>
     </ErrorBoundary>
   );
 }

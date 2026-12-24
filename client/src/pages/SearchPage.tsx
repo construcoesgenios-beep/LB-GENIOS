@@ -2,6 +2,7 @@ import { Search, ArrowRight } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { SiteLayout } from "@/components/SiteChrome";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const CONTENT = [
   { title: "Início", href: "/", description: "Conheça a LB Gênios, a nossa forma de trabalhar e os principais serviços." },
@@ -17,6 +18,7 @@ const CONTENT = [
 ];
 
 export default function SearchPage() {
+  const { t } = useLanguage();
   const [location, setLocation] = useLocation();
   const initial = new URLSearchParams(location.split("?")[1] ?? "").get("q") ?? "";
   const [query, setQuery] = useState(initial);
@@ -27,5 +29,5 @@ export default function SearchPage() {
   }, [query]);
   const submit = (event: FormEvent) => { event.preventDefault(); setLocation(`/pesquisa${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ""}`); };
 
-  return <SiteLayout className="search-page"><main className="section-padding"><div className="container search-container"><span className="eyebrow">Pesquisa pública</span><h1>Encontrar no site</h1><p className="search-intro">Pesquise páginas e conteúdos públicos da LB Gênios.</p><form className="site-search-form" onSubmit={submit}><Search size={18} aria-hidden="true" /><input autoFocus type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Escreva o que procura" aria-label="Pesquisar no site" /><button className="button button--yellow" type="submit">Pesquisar</button></form><p className="search-count" role="status">{query.trim() ? `${results.length} resultado${results.length === 1 ? "" : "s"}` : "Todas as páginas públicas"}</p>{results.length ? <div className="search-results">{results.map((item) => <Link className="search-result" key={item.href} href={item.href}><span><strong>{item.title}</strong><small>{item.description}</small></span><ArrowRight size={17} /></Link>)}</div> : <div className="search-empty"><strong>Não encontrámos resultados.</strong><p>Tente outra palavra ou consulte directamente a navegação do site.</p></div>}</div></main></SiteLayout>;
+  return <SiteLayout className="search-page"><main className="section-padding"><div className="container search-container"><span className="eyebrow">{t("search")}</span><h1>{t("searchTitle")}</h1><p className="search-intro">{t("searchPlaceholder")}</p><form className="site-search-form" onSubmit={submit}><Search size={18} aria-hidden="true" /><input autoFocus type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("searchPlaceholder")} aria-label={t("search")} /><button className="button button--yellow" type="submit">{t("searchButton")}</button></form><p className="search-count" role="status">{query.trim() ? `${results.length} ${t("search")}` : t("searchTitle")}</p>{results.length ? <div className="search-results">{results.map((item) => <Link className="search-result" key={item.href} href={item.href}><span><strong>{item.title}</strong><small>{item.description}</small></span><ArrowRight size={17} /></Link>)}</div> : <div className="search-empty"><strong>{t("search")} — 0</strong><p>{t("searchPlaceholder")}</p></div>}</div></main></SiteLayout>;
 }

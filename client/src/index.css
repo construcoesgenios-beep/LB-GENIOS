@@ -1169,3 +1169,47 @@ html[data-theme="light"] .site-shell, html[data-theme="custom"] .site-shell { --
 .admin-state,.admin-error{padding:24px 0;color:#666;font-size:13px}.admin-error{color:#8b2525}
 @media(max-width:900px){.admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-record{grid-template-columns:1fr 1fr}.admin-record__actions{grid-column:1/-1;display:flex;align-items:flex-end;justify-content:space-between;width:100%}}
 @media(max-width:640px){.admin-shell{grid-template-columns:1fr}.admin-sidebar{position:relative;height:auto;padding:12px 14px 10px}.admin-brand{padding:0 2px 12px}.admin-brand>span{width:34px;height:34px}.admin-sidebar nav{display:flex;overflow-x:auto;gap:4px;padding-bottom:2px}.admin-sidebar nav button{width:auto;flex:none;min-height:40px;padding:0 10px;font-size:10px}.admin-sidebar nav button svg{width:15px}.admin-sidebar__bottom{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:8px;border-top:1px solid #282828}.admin-account{min-width:0;max-width:50%;padding:9px 4px;border:0}.admin-account span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.admin-logout,.admin-site-link{width:auto;min-height:34px;padding:0 5px;font-size:10px}.admin-main{padding:22px 14px 42px}.admin-topbar{align-items:flex-start}.admin-secure{font-size:0}.admin-secure svg{width:18px;height:18px}.admin-intro{font-size:12px}.admin-stats{gap:8px}.admin-stats article{min-height:118px;padding:13px}.admin-stats article strong{font-size:27px}.admin-filters{align-items:stretch;flex-direction:column}.admin-filters label{max-width:none}.admin-filters select{width:100%}.admin-record,.admin-record--lead{grid-template-columns:1fr;gap:12px;padding:14px}.admin-record__actions{grid-column:auto;display:grid;justify-content:stretch}.admin-docs{gap:10px}.admin-record__actions>label{width:100%}.admin-record__actions select{width:100%}}
+
+
+/* Direcção visual 2026: arquitectura, matéria e contraste controlado. */
+:root {
+  --black: #151718;
+  --yellow: #B77A52;
+  --white: #F3F0EA;
+  --ink-deep: #0D0F10;
+  --blue: #26343A;
+  --blue-soft: #DDE2E0;
+  --paper: #F3F0EA;
+  --sand: #E5DED3;
+  --line: rgba(21, 23, 24, .18);
+  --muted: rgba(21, 23, 24, .66);
+  --font-signature: var(--font-sans);
+}
+
+html[data-theme="light"] .site-shell,
+html[data-theme="custom"] .site-shell { --yellow: var(--custom-accent, #B77A52); }
+html[data-theme="custom"] { --yellow: var(--custom-accent, #B77A52); }
+
+body { background: var(--paper); color: var(--ink-deep); }
+.site-shell { background: var(--black); }
+.site-header, .topline, .page-back-row { background: var(--black); }
+.site-nav { letter-spacing: .01em; }
+.site-nav > a:not(.nav-contact):hover { color: var(--white); }
+.nav-contact, .button--yellow { background: var(--yellow); border-color: var(--yellow); color: var(--ink-deep); }
+.nav-contact:hover, .button--yellow:hover { background: transparent; color: var(--yellow); }
+.mobile-menu-line { background: var(--yellow); }
+.hero-copy h1, .section-heading h2, .process-grid h2, .assistant-intro h2 { letter-spacing: -.03em; }
+.hero-copy h1 em, .hero-proof strong, .section-label, .eyebrow { color: var(--yellow); }
+.footer-signature { font-family: var(--font-sans); font-size: 11px; font-style: normal; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; transform: none; }
+.service-card:hover, .reference-card:hover, .search-result:hover { background: var(--yellow); border-color: var(--yellow); }
+.project-data-section, .villa-data-section { background: var(--blue); color: var(--white); }
+
+.language-selector { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 8px; border: 1px solid rgba(255,255,255,.25); color: rgba(255,255,255,.78); }
+.language-selector select { max-width: 126px; border: 0; outline: 0; background: transparent; color: inherit; font-size: 10px; font-weight: 700; cursor: pointer; }
+.language-selector option { background: var(--black); color: var(--white); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+
+@media (max-width: 900px) {
+  .nav-actions .language-selector { justify-content: flex-start; min-height: 42px; border: 0; border-bottom: 1px solid rgba(255,255,255,.18); }
+  .nav-actions .language-selector select { max-width: none; flex: 1; padding: 10px 0; }
+}
