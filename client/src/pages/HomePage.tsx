@@ -156,11 +156,6 @@ export default function HomePage() {
                 <p>{tc("slogan")}</p>
               </div>
             </div>
-            <div className="hero-visual">
-              <div className="hero-visual__frame">
-                <img src="/manus-storage/lb-hero-main-building.webp" alt="Edifício contemporâneo iluminado pelo sol ao fim do dia." fetchPriority="high" />
-              </div>
-            </div>
           </div>
         </section>
 
