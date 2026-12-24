@@ -144,13 +144,9 @@ export default function HomePage() {
     <SiteLayout hideWhatsApp>
       <main>
         <section className="hero-section" aria-labelledby="home-title">
-          <div className="hero-backdrop" aria-hidden="true">
-            <div className="hero-backdrop__slide hero-backdrop__slide--one"><img src={WORK_PHOTOS.church} alt="" /></div>
-            <div className="hero-backdrop__slide hero-backdrop__slide--two"><img src={WORK_PHOTOS.villa} alt="" /></div>
-          </div>
           <div className="container hero-grid">
             <div className="hero-copy">
-              <h1 id="home-title" className="hero-title">Qualidade que se vê, <span className="hero-title__word--accent">em cada detalhe</span> da sua obra.</h1>
+              <h1 id="home-title" className="hero-title">Qualidade que se vê, em cada detalhe da sua obra.</h1>
               <p className="hero-subtitle">{tc("subtitle")}</p>
               <div className="hero-actions">
                 <Link className="button button--yellow" href="/orcamento">{tc("quote")} <ArrowUpRight size={15} /></Link>
@@ -162,11 +158,8 @@ export default function HomePage() {
             </div>
             <div className="hero-visual">
               <div className="hero-visual__frame">
-                <img src={WORK_PHOTOS.church} alt="Fotografia real da obra da Igreja Palanca." fetchPriority="high" />
-                <span className="hero-visual__caption">Obra real · Luanda</span>
-                <span className="hero-signature">Qualidade em cada detalhe</span>
+                <img src="/manus-storage/lb-hero-main-building.webp" alt="Edifício contemporâneo iluminado pelo sol ao fim do dia." fetchPriority="high" />
               </div>
-              <span className="hero-visual__side-note">LB Gênios · Engenharia e Construção Civil</span>
             </div>
           </div>
         </section>
