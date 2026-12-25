@@ -153,7 +153,7 @@ export default function HomePage() {
               </div>
               <div className="hero-proof hero-proof--single" aria-label={tc("proof")}>
                 <div><strong>{tc("proof")}</strong></div>
-                <p>{tc("slogan")}</p>
+                <p className="hero-proof__slogan">{tc("slogan")}</p>
               </div>
             </div>
           </div>

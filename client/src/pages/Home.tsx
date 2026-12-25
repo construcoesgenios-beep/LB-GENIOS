@@ -426,11 +426,6 @@ export default function Home() {
 
       <main id="top">
         <section className="hero-section">
-          <div className="hero-backdrop" aria-hidden="true">
-            <span className="hero-backdrop__image hero-backdrop__image--palanca" />
-            <span className="hero-backdrop__image hero-backdrop__image--camama" />
-            <span className="hero-backdrop__image hero-backdrop__image--worker" />
-          </div>
           <div className="container hero-grid">
             <div className="hero-copy">
               <span className="eyebrow">Engenharia · Construção · Reabilitação</span>
@@ -453,14 +448,6 @@ export default function Home() {
                 <span className="hero-note__line" />
                 <span>Orçamento definido após enquadramento do projecto.</span>
               </div>
-            </div>
-            <div className="hero-visual">
-              <div className="hero-visual__frame">
-                <img src={CHURCH_IMAGE_URL} alt="Fachada da obra da Igreja Palanca, em Luanda" fetchPriority="high" />
-                <div className="hero-signature">Obra real · Palanca</div>
-                <span className="hero-visual__caption">LB Gênios / 01</span>
-              </div>
-              <div className="hero-visual__side-note">Construir bem começa antes da obra.</div>
             </div>
           </div>
         </section>
