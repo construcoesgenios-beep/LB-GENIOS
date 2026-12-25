@@ -1264,3 +1264,35 @@ body { background: var(--paper); color: var(--ink-deep); }
   .mobile-menu-button, .header-search-button { color: #FFFFFF; }
   .mobile-menu-line { background: #FFFFFF; }
 }
+
+
+/* v8 visual pass: hero de entrada com imagem, composição e hierarquia da referência aprovada. */
+.hero-section {
+  background:
+    linear-gradient(90deg, rgba(10,10,10,.98) 0%, rgba(10,10,10,.86) 42%, rgba(10,10,10,.28) 100%),
+    url('/images/lbgenios-v8-hero.jpg') center / cover;
+}
+.hero-grid { min-height: min(760px, calc(100svh - 110px)); }
+.hero-visual { min-height: 420px; }
+.hero-visual__frame { box-shadow: 20px 20px 0 rgba(255,196,0,.12); }
+.hero-visual__frame::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.04) 35%, rgba(0,0,0,.68) 100%); pointer-events: none; }
+.hero-visual__caption, .hero-signature { z-index: 1; }
+.hero-signature { font-family: var(--font-signature); font-size: 25px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.hero-copy h1 { max-width: 13ch; font-size: clamp(42px, 7vw, 76px); }
+.site-header { position: sticky; top: 0; }
+@media (max-width: 900px) {
+  .hero-section { background: linear-gradient(180deg, rgba(10,10,10,.76) 0%, rgba(10,10,10,.98) 70%), url('/images/lbgenios-v8-hero.jpg') center / cover; }
+  .hero-grid { min-height: calc(100svh - 92px); }
+  .hero-visual { min-height: 330px; }
+  .hero-visual__frame { width: min(360px, 82vw); }
+}
+@media (max-width: 640px) {
+  .hero-section { background: linear-gradient(180deg, rgba(10,10,10,.54) 0%, rgba(10,10,10,.97) 62%, #0a0a0a 100%), url('/images/lbgenios-v8-hero.jpg') center top / auto 58svh no-repeat; }
+  .hero-grid { min-height: calc(100svh - 78px); padding-top: 34px; padding-bottom: 32px; }
+  .hero-copy h1 { max-width: 100%; font-size: clamp(38px, 11vw, 58px); line-height: .98; }
+  .hero-visual { min-height: 190px; align-items: end; justify-content: flex-end; }
+  .hero-visual__frame { width: min(240px, 66vw); aspect-ratio: 4 / 3; box-shadow: 10px 10px 0 rgba(255,196,0,.12); }
+  .hero-visual__side-note { display: none; }
+  .hero-signature { padding: 8px 10px; font-size: 19px; }
+  .hero-visual__caption { top: 8px; right: 8px; padding: 5px 6px; font-size: 8px; }
+}

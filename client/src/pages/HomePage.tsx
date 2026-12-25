@@ -153,8 +153,16 @@ export default function HomePage() {
               </div>
               <div className="hero-proof hero-proof--single" aria-label={tc("proof")}>
                 <div><strong>{tc("proof")}</strong></div>
-                <p className="hero-proof__slogan">{tc("slogan")}</p>
+                  <p className="hero-proof__slogan">{tc("slogan")}</p>
               </div>
+            </div>
+            <div className="hero-visual" aria-label="Obra de construção da LB Gênios">
+              <div className="hero-visual__frame">
+                <img src="/images/lbgenios-v8-hero.jpg" alt="Obra de construção acompanhada pela LB Gênios" />
+                <span className="hero-visual__caption">LB GÊNIOS · LUANDA</span>
+                <span className="hero-signature">{tc("slogan")}</span>
+              </div>
+              <span className="hero-visual__side-note">Construção · Reabilitação · Manutenção</span>
             </div>
           </div>
         </section>
