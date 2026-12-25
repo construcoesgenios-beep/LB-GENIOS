@@ -85,8 +85,8 @@ export function SiteHeader({ hideWhatsApp = false }: { hideWhatsApp?: boolean })
           {navigation.map((item) => {
             const active = location === item.href || (item.href !== "/" && location.startsWith(`${item.href}/`));
             const className = ["cta" in item && item.cta ? "nav-contact" : "", active ? "is-active" : ""].filter(Boolean).join(" ");
-            return (
-              <Link
+              return (
+              <a
                 key={item.href}
                 href={item.href}
                 className={className}
@@ -94,7 +94,7 @@ export function SiteHeader({ hideWhatsApp = false }: { hideWhatsApp?: boolean })
                 onClick={() => setMenuOpen(false)}
               >
                 {t(item.key)}
-              </Link>
+              </a>
             );
           })}
           <div className="nav-actions"><LanguageSelector /><AppearanceSettings /><ShareDialog /></div>
@@ -124,7 +124,7 @@ export function SiteFooter({ hideWhatsApp = false }: { hideWhatsApp?: boolean })
         </div>
         <div className="footer-column">
           <span className="footer-label">{t("footerNavigation")}</span>
-          {navigation.map((item) => <Link key={item.href} href={item.href}>{t(item.key)}</Link>)}
+          {navigation.map((item) => <a key={item.href} href={item.href}>{t(item.key)}</a>)}
         </div>
       </div>
       <div className="container footer-bottom">

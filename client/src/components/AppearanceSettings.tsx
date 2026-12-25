@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Palette, RotateCcw, X } from "lucide-react";
+import { RotateCcw, SunMoon, X } from "lucide-react";
 import { useTheme, type Theme } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -27,7 +27,7 @@ export default function AppearanceSettings() {
   return (
     <>
       <button className="appearance-trigger" type="button" onClick={() => setOpen(true)} aria-label={t("appearance")}>
-        <Palette size={15} aria-hidden="true" /> <span>{t("appearance")}</span>
+        <SunMoon size={15} aria-hidden="true" /> <span>{t("appearance")}</span>
       </button>
       {open && (
         <div className="settings-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
