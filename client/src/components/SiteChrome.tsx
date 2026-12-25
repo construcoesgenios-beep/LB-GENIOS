@@ -59,15 +59,6 @@ export function SiteHeader({ hideWhatsApp = false }: { hideWhatsApp?: boolean })
         </div>
       </div>
       <div className="container nav-wrap">
-        <div className="header-tools">
-          <button className="header-search-button" type="button" onClick={() => setSearchOpen((open) => !open)} aria-label={searchOpen ? `${t("close")} ${t("search")}` : t("search")} aria-expanded={searchOpen}>
-            {searchOpen ? <X size={17} /> : <Search size={17} />}
-          </button>
-          {searchOpen && <form className="header-search-form" onSubmit={submitSearch}><input autoFocus type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("search")} aria-label={t("search")} /><button type="submit" aria-label={t("search")}><Search size={15} /></button></form>}
-        </div>
-        <Link className="brand-link" href="/" aria-label={`${COMPANY.name}, início`} onClick={() => setMenuOpen(false)}>
-          <BrandMark />
-        </Link>
         <button
           type="button"
           className="mobile-menu-button"
@@ -81,6 +72,15 @@ export function SiteHeader({ hideWhatsApp = false }: { hideWhatsApp?: boolean })
             <span className="mobile-menu-line" />
           </span>
         </button>
+        <Link className="brand-link" href="/" aria-label={`${COMPANY.name}, início`} onClick={() => setMenuOpen(false)}>
+          <BrandMark />
+        </Link>
+        <div className="header-tools">
+          <button className="header-search-button" type="button" onClick={() => setSearchOpen((open) => !open)} aria-label={searchOpen ? `${t("close")} ${t("search")}` : t("search")} aria-expanded={searchOpen}>
+            {searchOpen ? <X size={17} /> : <Search size={17} />}
+          </button>
+          {searchOpen && <form className="header-search-form" onSubmit={submitSearch}><input autoFocus type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("search")} aria-label={t("search")} /><button type="submit" aria-label={t("search")}><Search size={15} /></button></form>}
+        </div>
         <nav id="main-navigation" className={`site-nav ${menuOpen ? "site-nav--open" : ""}`} aria-label="Navegação principal">
           {navigation.map((item) => {
             const active = location === item.href || (item.href !== "/" && location.startsWith(`${item.href}/`));
